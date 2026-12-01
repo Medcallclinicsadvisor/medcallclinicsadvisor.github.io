@@ -1,7 +1,7 @@
 {
-  "name": "MEDCALL — عيادة NEPT",
-  "short_name": "MEDCALL",
-  "description": "نظام إدارة عيادة NEPT — MEDCALL",
+  "name": "Medcall | Nept Clinic",
+  "short_name": "Medcall Nept",
+  "description": "Medcall clinic management system — Nept Clinic",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
