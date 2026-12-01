@@ -1181,6 +1181,26 @@ body.hqp #clientBrand{display:none}
 @media(max-width:560px){.cl-sw select,#clSel{max-width:112px;text-overflow:ellipsis}.gsearch{min-width:92px}.gsearch input{font-size:13px;padding-inline:8px}}
 .hq-cmp .tbl td,.hq-cmp .tbl th{white-space:nowrap}
 @media print{body.hqpc .hq-grid,body.hqpc .hq-hero,body.hqpc .grid.g2,body.hqpc .no-print{display:none!important}body.hqpc .hq-cmp{box-shadow:none;border:0}}
+.hq-cmp .tbl{width:100%}.hq-cmp .tbl td:not(:first-child),.hq-cmp .tbl th:not(:first-child){text-align:center}
+.hq-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin:16px 0 8px}
+.hq-tile{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel,#fff);border:1px solid var(--line,#e4e7ec);border-radius:20px;padding:26px 18px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;box-shadow:0 2px 10px rgba(16,24,40,.06);transition:transform .15s,box-shadow .15s,border-color .15s}
+.hq-tile:hover,.hq-tile:focus-visible{transform:translateY(-3px);box-shadow:0 10px 26px rgba(15,118,110,.18);border-color:#5eb8a7}
+.hq-tile.cur{border:2px solid var(--brand,#0f766e)}
+.hq-lg{width:112px;height:112px;border-radius:50%;background:#fff;border:1px solid var(--line,#e4e7ec);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:6px}
+.hq-lg img{width:84%;height:84%;object-fit:contain}
+.hq-lg img.wide{width:88%;height:auto}
+.hq-ini{font-size:40px;font-weight:800;color:var(--brand,#0f766e)}
+.hq-tn{font-size:20px;font-weight:800;color:var(--ink,#1c2430)}
+.hq-tc{font-size:13px;color:var(--muted,#667085)}
+.hq-tk{display:flex;gap:8px;justify-content:center;margin-top:10px;width:100%}
+.hq-tk span{flex:1;background:var(--soft,#f8fafb);border-radius:10px;padding:6px 4px;font-size:11px;color:var(--muted,#667085);display:flex;flex-direction:column;gap:2px}
+.hq-tk b{font-size:18px;color:var(--ink,#1c2430)}
+.hq-tk .w b{color:#b45309}.hq-tk .g b{color:var(--green,#0f766e)}
+.hq-go{margin-top:12px;font-weight:700;color:var(--brand,#0f766e);font-size:14px}
+.hq-tile.add{border-style:dashed;background:transparent;box-shadow:none;justify-content:center}
+.hq-tile.add .hq-lg{background:var(--soft,#f8fafb);box-shadow:none}
+.hq-sec{margin:22px 0 8px;font-size:17px}
+html[dir=ltr] .hq-go{direction:ltr}
 </style>
 </head>
 <body>
@@ -5493,6 +5513,7 @@ PAGES.hq=function(){
   var h='<div class="notr">';
   h+='<div class="card hq-hero"><div class="bd"><h2>'+esc(ML('عيادات Medcall','Medcall clinics','Клиники Medcall'))+'</h2><div class="muted">'+esc(ML('كل عيادة ليها بياناتها وفريقها لوحدها. إنت شايف الكل لأنك من إدارة Medcall.','Each clinic has its own data and team. You can see all of them because you are Medcall management.','У каждой клиники свои данные и команда. Вы видите все, так как вы — руководство Medcall.'))+'</div></div></div>';
   if(!u.data) return h+'<div class="empty">'+esc(ML('بيحمّل…','Loading…','Загрузка…'))+'</div></div>';
+  h+=hqTiles(u)+'<h3 class="hq-sec">'+esc(ML('📋 تفاصيل العيادات','📋 Clinic details','📋 Подробно по клиникам'))+'</h3>';
   h+='<div class="hq-grid">'+u.data.clinics.map(function(c){
     if(c.error) return '<div class="card hq-c"><div class="bd"><h3>'+esc(c.name)+'</h3><div class="alert r">'+esc(c.error)+'</div></div></div>';
     var d=c.month-c.prev, tr=c.prev?(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d/c.prev*100))+'%':'';
@@ -5511,8 +5532,8 @@ PAGES.hq=function(){
   h+='<div class="card"><div class="bd"><h3 style="margin:0 0 6px">'+esc(ML('👔 إدارة Medcall','👔 Medcall management','👔 Руководство Medcall'))+'</h3><div class="small muted" style="margin-bottom:10px">'+esc(ML('الإيميلات دي بتدخل على كل العيادات كمسؤول. افصل بينهم بفاصلة.','These emails open every clinic as admin. Separate them with commas.','Эти адреса открывают все клиники как администратор. Разделяйте запятыми.'))+'</div>'+
     fld(ML('الإيميلات','Emails','Адреса'),'<textarea id="hq_a" rows="3" class="ltr">'+esc(ad.join(', '))+'</textarea>')+(u.meta&&u.meta.owner?'<div class="small muted" style="margin-top:6px">'+esc(ML('صاحب الحساب دايماً مسؤول: ','The account owner is always admin: ','Владелец аккаунта всегда администратор: '))+'<span class="ltr">'+esc(u.meta.owner)+'</span></div>':'')+
     '<div class="row" style="margin-top:10px"><button class="btn" data-act="hq-admins">'+esc(ML('حفظ','Save','Сохранить'))+'</button></div></div></div>';
-  h+=hqCmpHtml(u)+hqMailHtml(u);
-  return h+'</div></div>';
+  h+='</div>'+hqCmpHtml(u)+hqMailHtml(u);
+  return h+'</div>';
 };
 function hqPackPayload(){ return { lib:GL_LIB, ex:GL_EX.map(function(x){ var r=exParseText(x.kind,x.text); return {title:x.title,category:x.category,kind:x.kind,passMark:x.passMark,timeLimit:x.timeLimit,content:JSON.stringify(r.c)}; }) }; }
 ACTIONS['cl-open']=function(el){ clinicSwitch(el.dataset.id); };
@@ -5599,6 +5620,26 @@ ACTIONS['hq-rep-save']=function(el){ var k=el.dataset.id; call('api_hqReportSett
 ACTIONS['hq-rep-prev']=function(el){ call('api_hqReportPreview',el.dataset.id).then(function(r){ openModal({title:r.subject,size:'wide',body:'<iframe style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px;background:#fff" srcdoc="'+esc('<html><head><meta charset="utf-8"></head><body style="margin:16px">'+r.html+'</body></html>')+'"></iframe>',footer:'<button class="btn" data-act="mclose">'+esc(ML('تمام','OK','ОК'))+'</button>'}); }).catch(function(e){ toast(errMsg(e),true); }); };
 ACTIONS['hq-rep-send']=function(el){ var k=el.dataset.id; confirmBox(ML('التقرير الشهري','Monthly report','Ежемесячный отчёт'),ML('هيتبعت تقرير الشهر اللي فات للإيميلات المحفوظة دلوقتي.','Last month\'s report will be sent now to the saved emails.','Отчёт за прошлый месяц будет отправлен на сохранённые адреса.'),ML('ابعت','Send','Отправить')).then(function(y){ if(!y) return; call('api_hqReportSend',k).then(function(r){ toast(r.msg); }).catch(function(e){ toast(errMsg(e),true); }); }); };
 ACTIONS['hq-daily-to']=function(){ call('api_hqDailyRecipients',mval('hq_dto')).then(function(r){ S.ui.hq.cmp.to_=r.to; toast(ML('اتحفظ ✅','Saved ✅','Сохранено ✅')); render(); }).catch(function(e){ toast(errMsg(e),true); }); };
+
+/* Clinic picker: one big tile per clinic (logo + name), like choosing a profile. New clinics appear here automatically. */
+function hqLogo(c){
+  if(c.logo) return '<img src="'+esc(c.logo)+'" alt="">';
+  var b=document.querySelector('.brand img, .side .logo img'); if(c.id==='home'&&b&&b.src) return '<img src="'+esc(b.src)+'" alt="" class="wide">';
+  var ini=String(c.name||'?').replace(/clinic/i,'').trim().split(/\s+/).map(function(w){ return w.charAt(0); }).join('').slice(0,2).toUpperCase();
+  return '<span class="hq-ini">'+esc(ini||'?')+'</span>';
+}
+function hqTiles(u){
+  var L=u.data.clinics;
+  return '<div class="hq-tiles">'+L.map(function(c){
+    if(c.error) return '';
+    var al=(c.logsDue||0)+(c.stockOut?1:0)+(c.docsExp?1:0);
+    return '<button class="hq-tile'+(c.id===CID?' cur':'')+'" data-act="cl-open" data-id="'+esc(c.id)+'">'+
+      '<div class="hq-lg">'+hqLogo(c)+'</div><div class="hq-tn">'+esc(c.name)+'</div>'+(c.client?'<div class="hq-tc">'+esc(ML('متعاقد مع ','Contracted with ','Заказчик: '))+esc(c.client)+'</div>':'<div class="hq-tc">&nbsp;</div>')+
+      '<div class="hq-tk"><span><b>'+c.today+'</b>'+esc(ML('النهارده','today','сегодня'))+'</span><span><b>'+c.month+'</b>'+esc(ML('الشهر ده','this month','за месяц'))+'</span><span class="'+(al?'w':'g')+'"><b>'+(al?al:'✓')+'</b>'+esc(al?ML('تنبيهات','alerts','внимание'):ML('كله تمام','all good','всё в порядке'))+'</span></div>'+
+      '<div class="hq-go">'+(c.id===CID?esc(ML('مفتوحة دلوقتي — ادخل','Open now — enter','Открыта — войти')):esc(ML('ادخل العيادة','Enter clinic','Войти в клинику')))+' '+(LANG==='ar'?'←':'→')+'</div></button>';
+  }).join('')+'<button class="hq-tile add" data-act="hq-goadd"><div class="hq-lg"><span class="hq-ini">＋</span></div><div class="hq-tn">'+esc(ML('عيادة جديدة','New clinic','Новая клиника'))+'</div><div class="hq-tc">'+esc(ML('هتظهر هنا بنفس الشكل','It will appear here the same way','Появится здесь так же'))+'</div></button></div>';
+}
+ACTIONS['hq-goadd']=function(){ var e=$('#hq_n'); if(e){ e.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(function(){ e.focus(); },400); } };
 
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]'); if(!el) return;
