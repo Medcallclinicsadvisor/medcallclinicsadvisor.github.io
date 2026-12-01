@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:#fff;overflow:hidden}
 <iframe id="app" translate="no" title="Medcall | Nept Clinic" allow="clipboard-read; clipboard-write; camera; microphone; fullscreen; geolocation"></iframe>
 <script>
 (function(){
-  var BASE='https://script.google.com/macros/s/AKfycbyhaBIdGhq4e_yinnjFmaNZYL878LjSRn39XKJYaNRNmEZETpc7KHmTjLLqYsavZVjXfA/exec', FIX='';
+  var BASE='https://script.google.com/macros/s/AKfycbyhaBIdGhq4e_yinnjFmaNZYL878LjSRn39XKJYaNRNmEZETpc7KHmTjLLqYsavZVjXfA/exec', FIX='clinic=home';
   var q=location.search.replace(/^\?/,''), URL_APP=BASE+((FIX||q)?'?'+[FIX,q].filter(Boolean).join('&'):'');
   var f=document.getElementById('app'), s=document.getElementById('splash');
   function hide(){ s.style.opacity='0'; setTimeout(function(){ s.style.display='none'; },450); }
