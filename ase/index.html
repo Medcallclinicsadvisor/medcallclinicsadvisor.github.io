@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>Medcall | ASE Clinic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="description" content="Medcall clinic management system — ASE Clinic">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://ssl.gstatic.com">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Medcall ASE">
+<meta name="application-name" content="Medcall | ASE Clinic">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+#splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#fff;transition:opacity .4s;z-index:2;font-family:Tahoma,Arial,sans-serif;color:#667085}
+#splash img{width:min(260px,62vw);height:auto}
+.sp{width:34px;height:34px;border:3px solid #ccfbf1;border-top-color:#0f766e;border-radius:50%;animation:r .9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+#off{display:none;font-size:15px;text-align:center;padding:0 24px;line-height:1.8}
+#off button{margin-top:10px;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="splash"><img src="../logo.png" alt="Medcall"><div class="sp" id="sp"></div><div id="off">مفيش إنترنت دلوقتي.<br>اتأكد من الاتصال وجرّب تاني.<br><button onclick="location.reload()">جرّب تاني</button></div></div>
+<iframe id="app" translate="no" title="Medcall | ASE Clinic" allow="clipboard-read; clipboard-write; camera; microphone; fullscreen; geolocation"></iframe>
+<script>
+(function(){
+  var BASE='https://script.google.com/macros/s/AKfycbyhaBIdGhq4e_yinnjFmaNZYL878LjSRn39XKJYaNRNmEZETpc7KHmTjLLqYsavZVjXfA/exec', FIX='clinic=ase';
+  var q=location.search.replace(/^\?/,''), URL_APP=BASE+((FIX||q)?'?'+[FIX,q].filter(Boolean).join('&'):'');
+  var f=document.getElementById('app'), s=document.getElementById('splash');
+  function hide(){ s.style.opacity='0'; setTimeout(function(){ s.style.display='none'; },450); }
+  function offline(){ document.getElementById('sp').style.display='none'; document.getElementById('off').style.display='block'; s.style.display='flex'; s.style.opacity='1'; }
+  if(!navigator.onLine){ offline(); }
+  else { f.addEventListener('load',function(){ setTimeout(hide,600); }); f.src=URL_APP; setTimeout(hide,15000); }
+  window.addEventListener('online',function(){ if(!f.src) location.reload(); });
+
+  // Install bridge: the system (inside the frame) asks; this page owns the browser's install prompt.
+  var deferred=null, peers=[];
+  function installed(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
+  function okOrigin(o){ return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.googleusercontent\.com$/.test(o)||o==='https://script.google.com'; }
+  function tell(w,o,extra){ var m={medcall:'pwa',can:!!deferred,installed:installed()}; if(extra) for(var k in extra) m[k]=extra[k]; try{ w.postMessage(m,o); }catch(e){} }
+  function tellAll(extra){ peers.forEach(function(p){ tell(p.w,p.o,extra); }); }
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; tellAll(); });
+  window.addEventListener('appinstalled',function(){ deferred=null; tellAll({installed:true}); });
+  window.addEventListener('message',function(e){
+    var d=e.data; if(!d||!okOrigin(e.origin)) return;
+    if(d.medcall==='hello'){ if(!peers.some(function(p){ return p.w===e.source; })) peers.push({w:e.source,o:e.origin}); tell(e.source,e.origin); }
+    else if(d.medcall==='install'&&deferred){ var p=deferred; deferred=null; p.prompt(); p.userChoice.then(function(c){ tellAll({outcome:c.outcome,installed:c.outcome==='accepted'||installed()}); }); }
+  });
+  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+})();
+</script>
+</body>
+</html>
