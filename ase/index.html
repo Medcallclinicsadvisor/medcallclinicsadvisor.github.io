@@ -1662,7 +1662,10 @@ function loadArchive(){
   if(S.archive) return Promise.resolve(S.archive);
   if(S._archP) return S._archP;
   var AK='clinic_arch@'+CID, ac=null; try{ ac=JSON.parse(localStorage.getItem(AK)||'null'); }catch(e){}
-  S._archP=call('api_archive',ac&&ac.key||'').then(function(a){ if(a.same&&ac){ a=ac; } else { try{ localStorage.setItem(AK,JSON.stringify(a)); }catch(e){ try{ localStorage.removeItem(AK); }catch(x){} } } S.archive=a; S._archP=null; return a; }).catch(function(e){ S._archP=null; S._archFail=true; toast(errMsg(e),true); return new Promise(function(){}); });
+  var cid0=CID, fresh=call('api_archive',ac&&ac.key||'').then(function(a){ if(CID!==cid0) return a; if(a.same&&ac){ a=ac; } else { try{ localStorage.setItem(AK,JSON.stringify(a)); }catch(e){ try{ localStorage.removeItem(AK); }catch(x){} } if(ac&&S.archive===ac){ S.archive=a; try{ render(); }catch(x){} } } S.archive=a; S._archP=null; return a; });
+  // A copy already on this device is shown straight away; the check above replaces it only if the archive changed.
+  if(ac&&ac.archive){ S.archive=ac; fresh.catch(function(){}); return Promise.resolve(ac); }
+  S._archP=fresh.catch(function(e){ S._archP=null; S._archFail=true; toast(errMsg(e),true); return new Promise(function(){}); });
   return S._archP;
 }
 
