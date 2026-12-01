@@ -1417,7 +1417,9 @@ function logosHtml(){
   var slot=function(kind,title,hint){ var v=setg(kind), dv=(!v&&kind==='logoMain'&&isImg(LOGO_C))?LOGO_C:''; return '<div class="logo-slot"><div class="pv">'+(v?'<img src="'+esc(v)+'" alt="">':(dv?'<img src="'+dv+'" alt="">':'<span class="muted small">مفيش شعار</span>'))+'</div><div style="flex:1"><b>'+title+'</b><div class="muted small" style="margin:4px 0 8px">'+hint+'</div>'+(dv?'<div class="small" style="color:var(--brand-2);margin-bottom:6px">✓ شعار MEDCALL الرسمي متركّب. ارفع غيره بس لو عايز تغيّره.</div>':'')+(kind==='logoClient'?fld('اسم الشركة المتعاقدة','<input type="text" id="set_client" value="'+esc(setg('clientName'))+'" placeholder="مثال: NEPT">'):'')+'<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="logo-up" data-k="'+kind+'">'+(v?'تغيير الشعار':'رفع الشعار')+'</button>'+(v?'<button class="btn sm danger" data-act="logo-del" data-k="'+kind+'">شيل</button>':'')+(kind==='logoClient'?'<button class="btn sm" data-act="client-save">حفظ الاسم</button>':'')+'</div></div></div>'; };
   return authThemeHtml()+'<h3 style="margin:0 0 10px">الشعارات</h3>'+slot('logoMain','شعار الشركة (MEDCALL)','بيظهر فوق في القايمة، وفي شاشة الدخول، وفي أول كل ورقة بتتطبع.')+slot('logoClient','شعار الشركة المتعاقدة','بيظهر تحت شعار الشركة. لو العقد اتغير لشركة تانية، غيّره من هنا بس.')+'<div class="muted small">أي صورة PNG أو JPG. الأحسن تكون بخلفية شفافة أو بيضا. السيستم بيصغّرها لوحده.</div>';
 }
-function authLost(){ if(S.authLost) return; S.authLost=true; SESS=null; lsSet('clinic_sess',null); lsSet('clinic_boot',null); S.data=null; S.mode=null; setTimeout(function(){ loginScreen(); },30); }
+// Signing out removes every clinic's copy of the data from this device.
+function wipeLocalData(){ try{ Object.keys(localStorage).forEach(function(k){ if(/^clinic_(boot|arch)/.test(k)) localStorage.removeItem(k); }); }catch(e){} }
+function authLost(){ if(S.authLost) return; S.authLost=true; SESS=null; lsSet('clinic_sess',null); wipeLocalData(); S.data=null; S.mode=null; setTimeout(function(){ loginScreen(); },30); }
 function devLabel(){ var u=navigator.userAgent||''; var os=/Android/.test(u)?'Android':(/iPhone|iPad/.test(u)?'iPhone':(/Windows/.test(u)?'Windows':(/Mac/.test(u)?'Mac':'Linux'))); var br=/Edg\//.test(u)?'Edge':(/Chrome\//.test(u)?'Chrome':(/Safari\//.test(u)?'Safari':(/Firefox\//.test(u)?'Firefox':''))); return (br+' · '+os).replace(/^ · /,''); }
 /* ---------- Install as an app (the page at APP_HOME wraps the system and owns the install prompt) ---------- */
 var APP_HOME='https://medcallclinicsadvisor.github.io/';
@@ -1534,7 +1536,7 @@ function loginScreen(){
 function logout(){
   // After logging out, this device always asks for the email code, even if the browser is signed in to the owner's Google account.
   lsSet('clinic_codeOnly',1);
-  var t=SESS&&SESS.t; var fin=function(){ SESS=null; lsSet('clinic_sess',null); lsSet('clinic_boot',null); dutyClear(); S.data=null; S.mode=null; lsSet('clinic_mode',null); loginScreen(); };
+  var t=SESS&&SESS.t; var fin=function(){ SESS=null; lsSet('clinic_sess',null); wipeLocalData(); dutyClear(); S.data=null; S.mode=null; lsSet('clinic_mode',null); loginScreen(); };
   if(!t){ fin(); return; } call('api_logout',t).then(fin,fin);
 }
 function accessScreen(d){
@@ -1659,7 +1661,8 @@ function canWrite(){ return S.mode!=='mgmt'&&S.data.user.role!=='mgmt'; }
 function loadArchive(){
   if(S.archive) return Promise.resolve(S.archive);
   if(S._archP) return S._archP;
-  S._archP=call('api_archive').then(function(a){ S.archive=a; S._archP=null; return a; }).catch(function(e){ S._archP=null; S._archFail=true; toast(errMsg(e),true); return new Promise(function(){}); });
+  var AK='clinic_arch@'+CID, ac=null; try{ ac=JSON.parse(localStorage.getItem(AK)||'null'); }catch(e){}
+  S._archP=call('api_archive',ac&&ac.key||'').then(function(a){ if(a.same&&ac){ a=ac; } else { try{ localStorage.setItem(AK,JSON.stringify(a)); }catch(e){ try{ localStorage.removeItem(AK); }catch(x){} } } S.archive=a; S._archP=null; return a; }).catch(function(e){ S._archP=null; S._archFail=true; toast(errMsg(e),true); return new Promise(function(){}); });
   return S._archP;
 }
 
