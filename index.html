@@ -3718,12 +3718,18 @@ function exSig(kind,c){ return exToText(kind,c); }
 function exLoc(e){
   var c=exContent(e), base={title:e.title,c:c};
   if(LANG==='ar'||!e||typeof GL_EX==='undefined') return base;
-  var k=GL_EX.map(function(x){ return x.title; }).indexOf(String(e.title||'').trim()); if(k<0||!GL_EX_EN[k]) return base;
+  var k=GL_EX.map(function(x){ return x.title; }).indexOf(String(e.title||'').trim()); if(k<0||!GL_EX_EN[k]) return exLocC(e,base);
   var key=e.id+'|'+(e.updatedAt||e.at||'')+'|'+String(e.content||'').length;
   if(EXL_CACHE[key]!==undefined) return EXL_CACHE[key]||base;
   var g=GL_EX[k], ok=g.kind===e.kind&&exSig(g.kind,exParseText(g.kind,g.text).c)===exSig(e.kind,c), en=ok&&exParseText(g.kind,GL_EX_EN[k].text).c, res=null;
   if(ok&&en.length===c.length&&en.every(function(q,i){ var a=c[i]; if(e.kind==='mcq') return q.o.length===a.o.length&&q.c===a.c; if(e.kind==='skills') return q.k===a.k; return q.o.length===a.o.length&&q.o.every(function(o,j){ return o.p===a.o[j].p&&String(o.n)===String(a.o[j].n); }); })) res={title:GL_EX_EN[k].title,c:en};
-  EXL_CACHE[key]=res; return res||base;
+  EXL_CACHE[key]=res; return res||exLocC(e,base);
+}
+// Exams the clinic wrote itself: shown in EN/RU through the clinic's own translation list (Settings i18nCustom), string by string.
+function exLocC(e,base){
+  var d=(typeof I18NC!=='undefined')&&I18NC[LANG]; if(!d||!Object.keys(d).length) return base;
+  var hit=0; function tr(v){ if(typeof v==='string'){ var t=d[v.trim()]; if(t){ hit++; return t; } return v; } if(Array.isArray(v)) return v.map(tr); if(v&&typeof v==='object'){ var o={}; Object.keys(v).forEach(function(k){ o[k]=tr(v[k]); }); return o; } return v; }
+  var res={title:tr(String(e.title||'')),c:tr(base.c)}; return hit?res:base;
 }
 function exTitle(e){ return exLoc(e||{}).title||((e||{}).title)||''; }
 function libD(it){ if(LANG!=='ar'&&(it.bodyEn||it.titleEn)){ var l=String(it.bodyEn||'').split('\n').map(function(x){ return x.trim(); }).filter(function(x){ return x&&!/^[#=\-–•]/.test(x)&&x.length>20; })[0]||''; return l.length>140?l.slice(0,137)+'…':l; } return it.description||''; }
@@ -4806,7 +4812,8 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   document.addEventListener('click',function(e){ var el=e.target; if(el&&el.matches&&el.matches(SEL)&&!el.value&&!el.disabled&&el.showPicker){ try{ el.showPicker(); }catch(x){} } },true);
 })();
 // Clinic-entered words (equipment, lists, training topics, categories…) translated in the clinic's own dictionary.
-function i18nCustom(){ var raw=(S.data&&S.data.settings&&S.data.settings.i18nCustom)||''; if(!raw||raw===i18nCustom.last) return; i18nCustom.last=raw; try{ var m=JSON.parse(raw)||{}; Object.keys(m).forEach(function(k){ var v=m[k]; if(v&&v[0]){ I18N.en[k]=v[0]; I18N.ru[k]=v[1]||v[0]; } }); }catch(e){} }
+function i18nCustom(){ var raw=(S.data&&S.data.settings&&S.data.settings.i18nCustom)||''; if(!raw||raw===i18nCustom.last) return; i18nCustom.last=raw; try{ var m=JSON.parse(raw)||{}; Object.keys(m).forEach(function(k){ var v=m[k]; if(v&&v[0]){ I18N.en[k]=v[0]; I18N.ru[k]=v[1]||v[0]; I18NC.en[k]=v[0]; I18NC.ru[k]=v[1]||v[0]; } }); }catch(e){} }
+var I18NC={en:{},ru:{}};
 
 /* ---------- Reports ---------- */
 PAGES.reports=function(){
