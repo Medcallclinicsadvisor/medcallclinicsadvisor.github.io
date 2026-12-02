@@ -1672,6 +1672,9 @@ function loadArchive(){
 function derive(){
   var d=S.data;
   D.pById={}; d.patients.forEach(function(p){ D.pById[p.id]=p; });
+  // Items keep their Arabic name in nameAr; in English/Russian the display name is the English one (when the clinic filled it).
+  d.items.forEach(function(i){ if(i.nameAr===undefined) i.nameAr=i.name; i.name=(LANG!=='ar'&&i.nameEn)?i.nameEn:i.nameAr; });
+  try{ i18nCustom(); }catch(e){}
   D.iById={}; d.items.forEach(function(i){ D.iById[i.id]=i; });
   D.active=d.visits.filter(function(v){ return v.status!=='Cancelled'; });
   D.vById={}; d.visits.forEach(function(v){ D.vById[v.id]=v; });
@@ -1904,7 +1907,7 @@ function applyLang(){
 }
 function setLang(l){
   if(l===LANG) return; TR_OBS.disconnect(); trRestore(); TR_OBS.takeRecords(); TR_OBS.observe(document.documentElement,TR_OPTS); LANG=l; lsSet('clinic_lang',l);
-  applyLang(); if(S.data){ render(); try{ pwaRefreshUi(); }catch(e){} } if(MODAL) trNode($('#modal'));
+  applyLang(); if(S.data){ try{ derive(); }catch(e){} render(); try{ pwaRefreshUi(); }catch(e){} } if(MODAL) trNode($('#modal'));
 }
 var TR_Q=[], TR_T=0, TR_OPTS={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:TR_ATTRS};
 var TR_OBS=new MutationObserver(function(ms){
@@ -2228,7 +2231,7 @@ function patientCard(pid){
   var thisMonth=vs.filter(function(v){return mkey(v.date)===mk && (!S.form||v.id!==S.form.visit.id);}).length;
   var last=vs.filter(function(v){return !S.form||v.id!==S.form.visit.id;})[0];
   var leave=D.leaves.filter(function(l){return l.v.patientId===p.id&&l.status!=='back';})[0];
-  var age=ageFrom(p.dob,S.form?S.form.visit.date:today());
+  var age=ageEst(p,S.form?S.form.visit.date:today());
   var lastDt=S.data.drugTests.filter(function(t){return t.patientId===p.id;}).sort(function(a,b){return a.date<b.date?1:-1;})[0];
   var h='<div class="pcard">';
   h+='<div class="row"><div class="nm">'+dv(p.name)+'</div><span class="sp"></span><button class="btn sm" data-act="patient-open" data-id="'+p.id+'">الملف</button></div>';
@@ -2445,7 +2448,10 @@ function filteredVisits(){
     return true;
   }).sort(function(a,b){ return a.date===b.date ? (a.id<b.id?1:-1) : (a.date<b.date?1:-1); });
 }
+// Medicines saved with a case are text with the Arabic item names; in English/Russian show the English names.
+function medsTr(str){ str=String(str||''); if(LANG==='ar'||!str||!S.data) return str; var L=medsTr.L; if(!L||medsTr.n!==S.data.items){ medsTr.n=S.data.items; L=medsTr.L=S.data.items.filter(function(i){ return i.nameEn&&i.nameAr; }).map(function(i){ return [i.nameAr,i.nameEn]; }).sort(function(a,b){ return b[0].length-a[0].length; }); } L.forEach(function(p){ if(str.indexOf(p[0])>=0) str=str.split(p[0]).join(p[1]); }); return str; }
 function medChips(str,max){
+  str=medsTr(str);
   var a=(String(str||'').match(/[^,()]+(?:\([^)]*\))?/g)||[]).map(function(x){return x.trim();}).filter(Boolean);
   if(!a.length) return '<span class="muted small">—</span>';
   max=max||2; var h=a.slice(0,max).map(function(m){return '<span class="mchip" title="'+esc(m)+'">'+esc(m)+'</span>';}).join('');
@@ -2472,7 +2478,7 @@ function openVisit(id){
   b+='<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">';
   b+='<dl class="kv">'+(v.complaint?'<dt>الشكوى</dt><dd>'+dv(v.complaint)+'</dd>':'')+'<dt>القسم</dt><dd>'+esc(v.system||'—')+'</dd><dt>التشخيص</dt><dd>'+dv(v.diagnosis)+(v.icd?' <span class="muted ltr">('+esc(v.icd)+')</span>':'')+'</dd>'+(v.notes?'<dt>العلاج</dt><dd style="white-space:pre-line">'+dv(v.notes)+'</dd>':'')+
     (vit.length?'<dt>العلامات الحيوية</dt><dd>'+vit.map(function(x){return x[0]+': <span class="ltr">'+esc(x[1])+'</span>';}).join(' · ')+' '+vitBadge(v.vitals)+'</dd>':'')+
-    '<dt>الأدوية</dt><dd>'+(esc(v.meds)||'—')+'</dd>'+
+    '<dt>الأدوية</dt><dd>'+(esc(medsTr(v.meds))||'—')+'</dd>'+
     '<dt>حالة العمل</dt><dd>'+(v.workStatus==='Sick Leave'?'إجازة مرضية '+v.sickDays+' يوم — رجوع متوقع '+fd(v.expectedReturn)+(v.actualReturn?' · رجع فعليًا '+fd(v.actualReturn):''):'رجع للشغل')+'</dd>'+
     (v.hospitalReferral==='Yes'?'<dt>تحويل</dt><dd>'+(esc(v.hospital)||'<span style="color:var(--amber)">المستشفى مش متسجلة</span>')+'</dd>':'')+
     (v.ambulance==='Yes'?'<dt>إسعاف</dt><dd>'+(esc(v.ambulanceTime)||'—')+' → '+(esc(v.ambulanceHospital)||'—')+'</dd>':'')+
@@ -2619,7 +2625,7 @@ PAGES.patient=function(){
   var sickDays=act.reduce(function(s,v){return s+(v.workStatus==='Sick Leave'?n(v.sickDays):0);},0);
   var refs=act.filter(function(v){return v.hospitalReferral==='Yes'||v.ambulance==='Yes';}).length;
   var last=act.concat(arch).reduce(function(m,v){return v.date>m?v.date:m;},'');
-  var age=ageFrom(p.dob);
+  var age=ageEst(p);
   var h='<div class="row no-print" style="margin-bottom:12px"><button class="btn" data-act="go" data-page="'+(S.prevPage&&S.prevPage!=='patient'?S.prevPage:'patients')+'">→ رجوع</button></div>';
   h+='<div class="card"><div class="bd"><div class="pf-head"><div class="pf-av">'+esc(initials(p.name))+'</div><div style="flex:1;min-width:220px"><div class="pf-name">'+dv(p.name)+(p.nameRu?' <span class="muted" style="font-size:14px;font-weight:400">'+esc(p.nameRu)+'</span>':'')+'</div>'+
     '<div class="pf-meta"><span class="mc">'+esc(p.id)+'</span><span>رقم الموظف: <b class="ltr">'+(esc(p.empId)||'—')+'</b></span><span>'+esc(AR.ptype[p.type]||p.type)+'</span>'+(p.job?'<span>'+esc(p.job)+'</span>':'')+(p.dept?'<span>القسم: <b>'+esc(p.dept)+'</b></span>':'')+'<span>السن: <b>'+(age!==''?age:'—')+'</b></span>'+(p.phone?'<span class="ltr">'+esc(p.phone)+'</span>':'')+'<span>'+insBadge(p.empId?p.insurance:'No Employee ID')+'</span></div></div>'+
@@ -2757,7 +2763,7 @@ PAGES.stock=function(){
 };
 function itemForm(id){
   var i=id?D.iById[id]:{type:'Medicine',active:'Yes'};
-  openModal({title:id?'تعديل: '+i.name:'صنف جديد',body:'<div class="grid g2">'+fld('اسم الصنف *','<input type="text" id="i_name" value="'+esc(i.name)+'" autofocus>')+fld('النوع','<select id="i_type"><option value="Medicine" '+(i.type==='Medicine'?'selected':'')+'>دواء</option><option value="Supply" '+(i.type==='Supply'?'selected':'')+'>مستلزمات</option></select>')+
+  openModal({title:id?'تعديل: '+i.name:'صنف جديد',body:'<div class="grid g2">'+fld('اسم الصنف *','<input type="text" id="i_name" value="'+esc(i.nameAr!==undefined?i.nameAr:i.name)+'" autofocus>')+fld('الاسم بالإنجليزي (الاسم التجاري / العلمي)','<input type="text" id="i_nameEn" class="ltr" value="'+esc(i.nameEn||'')+'" placeholder="Brufen 400 mg tablets (Ibuprofen)">')+fld('النوع','<select id="i_type"><option value="Medicine" '+(i.type==='Medicine'?'selected':'')+'>دواء</option><option value="Supply" '+(i.type==='Supply'?'selected':'')+'>مستلزمات</option></select>')+
     fld('الوحدة','<input type="text" id="i_unit" list="unitList" value="'+esc(i.unit)+'" placeholder="Tablet, Ampoule…"><datalist id="unitList">'+uniq(S.data.items.map(function(x){return x.unit;})).map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>')+
     fld('حد إعادة الطلب','<input type="number" id="i_reorder" value="'+esc(i.reorderLevel)+'" min="0">')+
     (id?'':fld('الرصيد الافتتاحي','<input type="number" id="i_open" value="0" min="0">'))+
@@ -2765,7 +2771,7 @@ function itemForm(id){
     (id?fld('الحالة','<select id="i_active"><option value="Yes" '+(i.active!=='No'?'selected':'')+'>فعّال</option><option value="No" '+(i.active==='No'?'selected':'')+'>موقوف (مش بيظهر في الصرف)</option></select>'):'')+
     '</div><div style="margin-top:12px">'+fld('ملاحظات','<input type="text" id="i_notes" value="'+esc(i.notes)+'">')+'</div>',
     footer:'<button class="btn pri" data-act="m-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button>',
-    actions:{'m-ok':function(){ var o={id:id||'',name:mval('i_name'),type:mval('i_type'),unit:mval('i_unit'),reorderLevel:mval('i_reorder'),expiry:mval('i_exp'),notes:mval('i_notes')}; if(!id) o.openingQty=mval('i_open'); else o.active=mval('i_active');
+    actions:{'m-ok':function(){ var o={id:id||'',name:mval('i_name'),nameEn:mval('i_nameEn'),type:mval('i_type'),unit:mval('i_unit'),reorderLevel:mval('i_reorder'),expiry:mval('i_exp'),notes:mval('i_notes')}; if(!id) o.openingQty=mval('i_open'); else o.active=mval('i_active');
       call('api_saveItem',o).then(function(r){ var k=S.data.items.findIndex(function(x){return x.id===r.id;}); if(k>=0) S.data.items[k]=r; else S.data.items.push(r); derive(); closeModal(); toast('اتحفظ '+r.name); render(); }).catch(function(e){ mErr(errMsg(e)); }); }}});
 }
 function itemMove(id,kind){
@@ -4483,7 +4489,7 @@ function lgExpForm(id){
       $('#lg_it').addEventListener('change',upd); $('#lg_it').addEventListener('input',upd); upd(); },
     actions:{'m-ok':function(){ var it=pick(), q=mval('lg_q');
         if(!mval('lg_it')){ mErr('اختار الصنف.'); return; } if(!(Number(q)>0)){ mErr('اكتب الكمية.'); return; }
-        lgSave({id:rec?rec.id:'',type:'expired',date:mval('lg_d'),data:{itemId:it?it.id:'',itemName:it?it.name:mval('lg_it'),qty:Number(q),expiry:mval('lg_x'),batch:mval('lg_b'),method:mval('lg_m'),deduct:!!(it&&$('#lg_dd').checked),notes:mval('lg_nts'),by:mval('lg_by')}}); },
+        lgSave({id:rec?rec.id:'',type:'expired',date:mval('lg_d'),data:{itemId:it?it.id:'',itemName:it?(it.nameAr!==undefined?it.nameAr:it.name):mval('lg_it'),qty:Number(q),expiry:mval('lg_x'),batch:mval('lg_b'),method:mval('lg_m'),deduct:!!(it&&$('#lg_dd').checked),notes:mval('lg_nts'),by:mval('lg_by')}}); },
       'lg-del':rec?lgDel(rec,LG.expired.t+' — '+(d.itemName||'')+' — '+fd(date)):null}});
 }
 function lgSetup(){
@@ -4510,6 +4516,27 @@ function lgCsv(){
 function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
 (function(){ var add=function(k,en,ru){ try{ I18N.en[k]=en; I18N.ru[k]=ru; }catch(e){} };
   add("الجرد ده معتمد بواسطة","This count is approved by","Эта инвентаризация утверждена:");
+  add("مصدر السحب","Draw from","Источник выборки");
+  add("موظفين عشان يتعملهم تحليل","Employees to be tested","Сотрудники для тестирования");
+  add("من اللي اتعملهم تحليل قبل كده","People already tested","Уже прошедшие тест");
+  add("من اللي اتعملهم تحليل","From people already tested","Из уже прошедших тест");
+  add("إيجابي وسلبي","Positive and negative","Положительные и отрицательные");
+  add("إيجابي بس","Positive only","Только положительные");
+  add("سلبي بس","Negative only","Только отрицательные");
+  add("التحاليل من","Tests from","Тесты с");
+  add("آخر تحليل","Last test","Последний тест");
+  add("أختار بنفسي من اللي اتعملهم تحليل","Choose myself from people already tested","Выбрать вручную из прошедших тест");
+  add("اختيار يدوي من اللي اتعملهم تحليل","Chosen by hand from people already tested","Выбрано вручную из прошедших тест");
+  add("اختار العينة بنفسك","Choose the sample yourself","Выберите выборку сами");
+  add("العينة المختارة","Chosen sample","Выбранная выборка");
+  add("اختار الأسماء","Choose names","Выбрать людей");
+  add("اختار الكل","Select all","Выбрать всех");
+  add("شيل الكل","Clear all","Снять всё");
+  add("المختارين","Selected","Выбрано");
+  add("التالي","Next","Далее");
+  add("ابحث بالاسم، رقم الموظف، الكود","Search by name, employee ID, code","Поиск по имени, табельному номеру, коду");
+  add("عدّل الاختيار","Change selection","Изменить выбор");
+  add("اختار شخص واحد على الأقل","Choose at least one person","Выберите хотя бы одного человека");
   add("عيادات Medcall","Medcall clinics","Клиники Medcall");
   add("، الرطوبة لحد",", humidity up to",", влажность до");
   add("، ومحدش بيشوفها غير من جوه السيستم",", and only people inside the system can see them",", их видят только пользователи системы");
@@ -4778,6 +4805,8 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start);
   document.addEventListener('click',function(e){ var el=e.target; if(el&&el.matches&&el.matches(SEL)&&!el.value&&!el.disabled&&el.showPicker){ try{ el.showPicker(); }catch(x){} } },true);
 })();
+// Clinic-entered words (equipment, lists, training topics, categories…) translated in the clinic's own dictionary.
+function i18nCustom(){ var raw=(S.data&&S.data.settings&&S.data.settings.i18nCustom)||''; if(!raw||raw===i18nCustom.last) return; i18nCustom.last=raw; try{ var m=JSON.parse(raw)||{}; Object.keys(m).forEach(function(k){ var v=m[k]; if(v&&v[0]){ I18N.en[k]=v[0]; I18N.ru[k]=v[1]||v[0]; } }); }catch(e){} }
 
 /* ---------- Reports ---------- */
 PAGES.reports=function(){
@@ -4995,7 +5024,7 @@ function halfReport(){
   h+='<div class="card"><div class="hd"><h3>التأمين والحالات يوميًا</h3></div><div class="bd">'+bars(ins,{color:'#7a5af8'})+'<div style="height:12px"></div>'+(function(){ var pts=[]; for(var i=0;i<len;i++){ var d=addDays(p.from,i); pts.push({label:d.slice(8),title:fd(d),value:V.filter(function(v){return v.date===d;}).length}); } return colChart(pts,{h:110,labels:16}); })()+'</div></div>';
   h+='</div>';
   h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>كل الحالات ('+V.length+')</h3></div><div class="bd tight tbl-wrap"><table class="t"><tr><th>#</th><th>التاريخ</th><th>الكود</th><th>الاسم</th><th>رقم الموظف</th><th>التأمين</th><th>القسم الطبي</th><th>التشخيص</th><th>الأدوية</th><th>القرار</th></tr>'+
-    V.map(function(v,k){return '<tr class="click" data-act="visit-open" data-id="'+v.id+'"><td class="muted small">'+(k+1)+'</td><td class="nowrap">'+fd(v.date)+'</td><td class="ltr">'+esc(v.id)+'</td><td>'+dv(v.patientName)+'<div class="muted small ltr">'+esc(v.patientId)+'</div></td><td class="ltr">'+esc(v.empId)+'</td><td>'+insBadge(v.insurance)+'</td><td class="small">'+esc(v.system)+'</td><td>'+dv(v.diagnosis)+'</td><td class="small muted" style="max-width:240px">'+esc(v.meds)+'</td><td class="small">'+esc(caseDecision(v))+'</td></tr>';}).join('')+'</table></div></div>';
+    V.map(function(v,k){return '<tr class="click" data-act="visit-open" data-id="'+v.id+'"><td class="muted small">'+(k+1)+'</td><td class="nowrap">'+fd(v.date)+'</td><td class="ltr">'+esc(v.id)+'</td><td>'+dv(v.patientName)+'<div class="muted small ltr">'+esc(v.patientId)+'</div></td><td class="ltr">'+esc(v.empId)+'</td><td>'+insBadge(v.insurance)+'</td><td class="small">'+esc(v.system)+'</td><td>'+dv(v.diagnosis)+'</td><td class="small muted" style="max-width:240px">'+esc(medsTr(v.meds))+'</td><td class="small">'+esc(caseDecision(v))+'</td></tr>';}).join('')+'</table></div></div>';
   var R=V.filter(function(v){return v.hospitalReferral==='Yes'||v.ambulance==='Yes';});
   if(R.length) h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>التحويلات والإسعاف ('+R.length+')</h3></div><div class="bd tight"><table class="t"><tr><th>التاريخ</th><th>الاسم</th><th>التشخيص</th><th>النوع</th><th>الجهة</th><th>التأمين</th></tr>'+R.map(function(v){return '<tr><td>'+fd(v.date)+'</td><td>'+dv(v.patientName)+'</td><td>'+dv(v.diagnosis)+'</td><td>'+(v.ambulance==='Yes'?badge('r','إسعاف'):'')+' '+(v.hospitalReferral==='Yes'?badge('b','تحويل'):'')+'</td><td>'+esc(v.hospital||v.ambulanceHospital||'—')+'</td><td>'+insBadge(v.insurance)+'</td></tr>';}).join('')+'</table></div></div>';
   h+='<div class="print-only" style="margin-top:30px"><table style="width:100%"><tr><td>إعداد: ____________________</td><td>اعتماد: ____________________</td></tr></table></div>';
@@ -5646,6 +5675,99 @@ function hqTiles(u){
   }).join('')+'<button class="hq-tile add" data-act="hq-goadd"><div class="hq-lg"><span class="hq-ini">＋</span></div><div class="hq-tn">'+esc(ML('عيادة جديدة','New clinic','Новая клиника'))+'</div><div class="hq-tc">'+esc(ML('هتظهر هنا بنفس الشكل','It will appear here the same way','Появится здесь так же'))+'</div></button></div>';
 }
 ACTIONS['hq-goadd']=function(){ var e=$('#hq_n'); if(e){ e.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(function(){ e.focus(); },400); } };
+
+/* ---------- Random drug-test draw: two kinds ----------
+   1) "to test": pick employees who should be tested now (the original draw).
+   2) "from tests": pick a random sample of people who already had a drug test, by result (positive / negative / both),
+      with their test details (date, result, substance, how many tests). */
+function drawTestsPool(o){
+  var from=o.from||'', to=o.to||today(), per={};
+  S.data.drugTests.forEach(function(t){
+    if(!t.patientId||(from&&t.date<from)||t.date>to) return;
+    var e=per[t.patientId]=per[t.patientId]||{n:0,pos:0,last:null};
+    e.n++; if(t.result==='Positive') e.pos++;
+    if(!e.last||t.date>e.last.date||(t.date===e.last.date&&String(t.id)>String(e.last.id))) e.last=t;
+  });
+  var out=[];
+  Object.keys(per).forEach(function(pid){
+    var e=per[pid], p=D.pById[pid]; if(!p||p.status==='Merged') return;
+    // "positive" = had at least one positive test in the period; "negative" = all tests in the period negative
+    if(o.res==='Positive'&&!e.pos) return;
+    if(o.res==='Negative'&&e.pos) return;
+    if(o.type&&p.type!==o.type) return;
+    if(o.dept&&String(p.dept||'').trim()!==o.dept) return;
+    var shown=(o.res==='Positive')?S.data.drugTests.filter(function(t){ return t.patientId===pid&&t.result==='Positive'&&(!from||t.date>=from)&&t.date<=to; }).sort(function(a,b){ return a.date<b.date?1:-1; })[0]:e.last;
+    out.push({id:p.id,name:p.name,empId:p.empId||'',dept:p.dept||p.job||'',t:shown.date,r:shown.result,s:shown.substance||'',n:e.n,pos:e.pos});
+  });
+  return out;
+}
+function drawForm(){
+  var o={mode:'test',n:10,type:'',dept:'',ins:'',days:90,needId:true,res:'',from:addDays(today(),-365),to:today()};
+  function pool(){ return o.mode==='test'?drawPool(o):drawTestsPool(o); }
+  function poolTxt(){ var l=pool(); return 'عدد اللي ينفع يتسحب منهم: <b>'+l.length+'</b>'+(o.mode!=='test'&&l.length?' <span class="muted">('+l.filter(function(x){return x.pos;}).length+' إيجابي · '+l.filter(function(x){return !x.pos;}).length+' سلبي)</span>':''); }
+  function sync(){ var t=o.mode!=='test'; $$('.dr-n').forEach(function(e){ e.style.display=o.mode==='pick'?'none':''; }); var b=$('#modal [data-act="m-ok"]'); if(b) b.textContent=o.mode==='pick'?'اختار الأسماء':'اسحب'; $$('.dr-test').forEach(function(e){ e.style.display=t?'none':''; }); $$('.dr-tests').forEach(function(e){ e.style.display=t?'':'none'; }); $('#dr_pool').innerHTML=poolTxt(); }
+  function read(){ o.mode=mval('dr_mode')||'test'; o.n=n(mval('dr_n')); o.type=mval('dr_type'); o.dept=mval('dr_dept'); o.ins=mval('dr_ins'); o.days=n(mval('dr_days')); o.needId=$('#dr_id').checked; o.res=mval('dr_res'); o.from=mval('dr_from'); o.to=mval('dr_to')||today(); sync(); }
+  openModal({title:'🎲 سحب عينة عشوائية لتحليل المخدرات',size:'narrow',body:
+    fld('مصدر السحب','<select id="dr_mode"><option value="test">موظفين عشان يتعملهم تحليل</option><option value="tests">من اللي اتعملهم تحليل قبل كده</option><option value="pick">أختار بنفسي من اللي اتعملهم تحليل</option></select>')+
+    '<div class="grid g2" style="margin-top:10px">'+'<div class="dr-n">'+fld('عدد العينات','<input type="number" id="dr_n" min="1" value="10">')+'</div>'+fld('النوع','<select id="dr_type"><option value="">موظفين + مقاولين</option><option value="Employee">موظفين بس</option><option value="Contractor">مقاولين بس</option></select>')+
+    fld('القسم / الجهة','<select id="dr_dept"><option value="">الكل</option>'+deptList().map(function(x){return '<option>'+esc(x)+'</option>';}).join('')+'</select>')+
+    '<div class="dr-test">'+fld('التأمين','<select id="dr_ins"><option value="">الكل</option><option value="Insured">مؤمَّن عليه</option><option value="Not Insured">غير مؤمَّن</option></select>')+'</div>'+
+    '<div class="dr-tests" style="display:none">'+fld('النتيجة','<select id="dr_res"><option value="">إيجابي وسلبي</option><option value="Positive">إيجابي بس</option><option value="Negative">سلبي بس</option></select>')+'</div>'+
+    '<div class="dr-test">'+fld('استبعد اللي اتحلل له خلال (يوم)','<input type="number" id="dr_days" min="0" value="90">')+'</div>'+
+    '<label class="chk dr-test" style="align-self:end"><input type="checkbox" id="dr_id" checked> اللي ليهم رقم موظف بس</label>'+
+    '<div class="dr-tests" style="display:none">'+fld('التحاليل من','<input type="date" id="dr_from" value="'+o.from+'">')+'</div>'+
+    '<div class="dr-tests" style="display:none">'+fld('إلى','<input type="date" id="dr_to" value="'+o.to+'">')+'</div>'+
+    '</div><div id="dr_pool" class="small" style="margin-top:10px"></div>',
+    footer:'<button class="btn pri" data-act="m-ok">اسحب</button><button class="btn" data-act="mclose">إلغاء</button>',
+    after:function(d){ sync(); $$('input,select',d).forEach(function(el){ el.addEventListener('input',read); el.addEventListener('change',read); }); },
+    actions:{'m-ok':function(){ read(); var p=pool().slice(); if(!p.length){ mErr('مفيش حد في المجموعة دي'); return; }
+      if(o.mode==='pick'){ drawPick(p.sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }),['اختيار يدوي من اللي اتعملهم تحليل',o.res==='Positive'?'إيجابي بس':(o.res==='Negative'?'سلبي بس':'إيجابي وسلبي'),o.type?AR.ptype[o.type]:'',o.dept||'',fd(o.from)+' ← '+fd(o.to)].filter(Boolean).join(' · ')); return; } var k=Math.min(o.n||0,p.length); if(!(k>0)){ mErr('اكتب العدد'); return; }
+      for(var i=p.length-1;i>0;i--){ var j=rndInt(i+1), t=p[i]; p[i]=p[j]; p[j]=t; }
+      var picked=p.slice(0,k).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+      var desc=o.mode!=='test'
+        ? ['من اللي اتعملهم تحليل',o.res==='Positive'?'إيجابي بس':(o.res==='Negative'?'سلبي بس':'إيجابي وسلبي'),o.type?AR.ptype[o.type]:'',o.dept||'',fd(o.from)+' ← '+fd(o.to)].filter(Boolean).join(' · ')+' — من '+p.length
+        : [o.type?AR.ptype[o.type]:'موظفين + مقاولين',o.dept||'',o.ins?AR.ins[o.ins]:'',o.days?'استبعاد آخر '+o.days+' يوم':''].filter(Boolean).join(' · ')+' — من '+p.length;
+      drawResult(picked,desc,o.mode); }}});
+}
+function drawResBadge(r){ return r?badge(r==='Positive'?'r':'g',r==='Positive'?'إيجابي':'سلبي'):''; }
+function drawResult(people,desc,mode,picked){
+  var tests=mode==='tests'||people.some(function(p){ return p.r; });
+  openModal({title:(picked?'العينة المختارة':'نتيجة السحب')+' — '+people.length+' عينة',size:tests?'wide':'',body:'<div class="muted small" style="margin-bottom:8px">'+esc(desc)+'</div><div class="tbl-wrap" style="max-height:55vh"><table class="t draw-list"><tr><th>#</th><th>الاسم</th><th>رقم الموظف</th><th>الكود</th><th>القسم</th>'+(tests?'<th>آخر تحليل</th><th>النتيجة</th><th>المادة</th><th class="num">عدد التحاليل</th>':'')+'</tr>'+
+    people.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+dv(p.name)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="ltr">'+esc(p.id)+'</td><td class="small">'+esc(p.dept||(D.pById[p.id]||{}).dept||'')+'</td>'+(tests?'<td>'+fd(p.t)+'</td><td>'+drawResBadge(p.r)+'</td><td class="small">'+esc(p.s||'—')+'</td><td class="num">'+(p.n||'')+(p.pos?' <span class="small" style="color:#c0362c">('+p.pos+' إيجابي)</span>':'')+'</td>':'')+'</tr>'; }).join('')+'</table></div>',
+    footer:'<button class="btn pri" data-act="m-ok">حفظ وطباعة</button><button class="btn" data-act="m-again">'+(picked?'عدّل الاختيار':'سحب تاني')+'</button><button class="btn" data-act="mclose">إلغاء</button>',
+    actions:{'m-ok':function(){ call('api_saveDraw',{people:people,pool:desc,mode:tests?'tests':'test'}).then(function(r){ (S.data.draws=S.data.draws||[]).push(r); closeModal(); drawSheet(people,desc,r.id,r.date); if(S.page==='drug') render(); }).catch(function(e){ mErr(errMsg(e)); }); },
+      'm-again':function(){ closeModal(); if(picked) drawPick(picked.pool,desc,people); else drawForm(); }}});
+}
+function drawSheet(people,desc,id,date){
+  var cn=(S.data.settings||{}).clinicName||'Nept Clinic', tests=people.some(function(p){ return p.r; });
+  openModal({title:'كشف عينات تحليل المخدرات',size:'wide',body:'<div class="draw-sheet"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>'+esc(cn)+'</b><span>رقم السحب: <b class="ltr">'+esc(id||'')+'</b> · التاريخ: <b>'+fd(date||today())+'</b></span></div><div class="small muted" style="margin-bottom:10px">'+esc(desc||'')+' · عدد العينات: '+people.length+'</div>'+
+    '<table class="t"><tr><th>#</th><th>الاسم</th><th>رقم الموظف</th><th>الكود</th><th>القسم</th>'+(tests?'<th>آخر تحليل</th><th>النتيجة</th><th>المادة</th><th>عدد التحاليل</th>':'<th>وقت أخذ العينة</th><th>النتيجة</th><th>توقيع العامل</th>')+'</tr>'+
+    people.map(function(p,i){ var full=D.pById[p.id]||p; return '<tr><td>'+(i+1)+'</td><td>'+dv(p.name)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="ltr">'+esc(p.id)+'</td><td class="small">'+esc(full.dept||full.job||'')+'</td>'+
+      (tests?'<td>'+fd(p.t)+'</td><td>'+drawResBadge(p.r)+'</td><td>'+esc(p.s||'—')+'</td><td>'+(p.n||'')+(p.pos?' ('+p.pos+' إيجابي)':'')+'</td>':'<td class="sig"></td><td class="sig"></td><td class="sig"></td>')+'</tr>'; }).join('')+'</table>'+
+    '<div class="row" style="justify-content:space-between;margin-top:28px"><span>اسم وتوقيع المسؤول: ____________________</span><span>اعتماد: ____________________</span></div></div>',
+    footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button><button class="btn" data-act="mclose">إغلاق</button>'});
+}
+// Age when there is no birth date (e.g. people imported from an old sheet): the age written at their latest case, moved on by the years since.
+function ageEst(p,at){ var a=ageFrom(p.dob,at); if(a!==''&&a!==undefined&&a!==null) return a;
+  var v=(D.visitsByP&&D.visitsByP[p.id]||[]).filter(function(x){ return x.age!==''&&x.age!==null&&x.age!==undefined; }).sort(function(x,y){ return x.date<y.date?1:-1; })[0];
+  if(!v) return ''; var yrs=Math.floor((new Date(at||today())-new Date(v.date))/(365.25*864e5)); return Number(v.age)+Math.max(0,yrs); }
+
+// Choosing the sample by hand: tick people from those already tested, then save & print like a random draw.
+function drawPick(list,desc,pre){
+  var on={}; (pre||[]).forEach(function(p){ on[p.id]=1; });
+  function rows(q){ q=String(q||'').toLowerCase().trim(); return list.filter(function(p){ return !q||[p.name,p.empId,p.id,p.dept].join(' ').toLowerCase().indexOf(q)>=0; }); }
+  function cnt(){ var n=Object.keys(on).length; $('#pk_n').textContent=n; }
+  function draw(){ var q=$('#pk_q').value; $('#pk_t').innerHTML='<tr><th style="width:34px"></th><th>الاسم</th><th>رقم الموظف</th><th>الكود</th><th>القسم</th><th>آخر تحليل</th><th>النتيجة</th><th>المادة</th><th class="num">عدد التحاليل</th></tr>'+
+    rows(q).map(function(p){ return '<tr class="pk-r" data-id="'+esc(p.id)+'" style="cursor:pointer'+(on[p.id]?';background:var(--accent-soft,#e6f4f1)':'')+'"><td><input type="checkbox" '+(on[p.id]?'checked':'')+'></td><td>'+dv(p.name)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="ltr">'+esc(p.id)+'</td><td class="small">'+esc(p.dept)+'</td><td>'+fd(p.t)+'</td><td>'+drawResBadge(p.r)+'</td><td class="small">'+esc(p.s||'—')+'</td><td class="num">'+p.n+'</td></tr>'; }).join(''); }
+  openModal({title:'اختار العينة بنفسك',size:'wide',body:'<div class="muted small" style="margin-bottom:8px">'+esc(desc)+'</div><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input id="pk_q" placeholder="ابحث بالاسم، رقم الموظف، الكود" style="flex:1;min-width:180px"><button class="btn sm" data-act="pk-all">اختار الكل</button><button class="btn sm" data-act="pk-none">شيل الكل</button><span class="small">المختارين: <b id="pk_n">0</b></span></div><div class="tbl-wrap" style="max-height:52vh"><table class="t" id="pk_t"></table></div>',
+    footer:'<button class="btn pri" data-act="m-ok">التالي</button><button class="btn" data-act="mclose">إلغاء</button>',
+    after:function(d){ draw(); cnt(); $('#pk_q').addEventListener('input',draw);
+      $('#pk_t').addEventListener('click',function(e){ var r=e.target.closest('.pk-r'); if(!r) return; var id=r.dataset.id; if(on[id]) delete on[id]; else on[id]=1; draw(); cnt(); }); },
+    actions:{'pk-all':function(){ rows($('#pk_q').value).forEach(function(p){ on[p.id]=1; }); draw(); cnt(); },
+      'pk-none':function(){ rows($('#pk_q').value).forEach(function(p){ delete on[p.id]; }); draw(); cnt(); },
+      'm-ok':function(){ var ch=list.filter(function(p){ return on[p.id]; }); if(!ch.length){ mErr('اختار شخص واحد على الأقل'); return; }
+        drawResult(ch,desc+' — '+ch.length,'tests',{pool:list}); }}});
+}
 
 document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]'); if(!el) return;
