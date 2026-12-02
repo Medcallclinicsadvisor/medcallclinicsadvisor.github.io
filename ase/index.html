@@ -5895,7 +5895,7 @@ function wkNurses(){ return (S.data.staff||[]).filter(function(x){ return x.stat
 function wkTitle(t){ return String(t||'').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z])/g,function(m,a,c){ return a+c.toUpperCase(); }); }
 function wkSigners(nurse){
   var c=null; try{ c=JSON.parse(setg('wkSign')||'null'); }catch(e){}
-  if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',docT:'Clinic Physician',adv:'Dr. Almaz Shaimardanov',advT:'Nept Medical Advisor',hse:'Mr. Ildar Shanipov',hseT:'Nept HSE Department'}:{};
+  if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',docT:'Clinic Physician',adv:'Dr. Almaz Shaimardanov',advT:'Nept Medical Advisor',hse:'Nept Security Department',hseT:''}:{};
   var nm=function(x){ x=String(x||'').trim(); if(!x) return ''; var m=x.match(/^(dr|mr|mrs|ms)\.?\s+/i); return m?(wkTitle(m[1])+'. '+wkTitle(x.slice(m[0].length))):wkTitle(x); };
   return [['Supervising Physician',nm(c.doc),c.docT||''],['Nurse in Charge',nurse?nm('Mr. '+nurse):'','Clinic Nurse'],['Reviewed by',nm(c.adv),c.advT||''],['Approved by',nm(c.hse),c.hseT||'']];
 }
