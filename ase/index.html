@@ -1202,6 +1202,9 @@ body.hqp #clientBrand{display:none}
 .hq-sec{margin:22px 0 8px;font-size:17px}
 html[dir=ltr] .hq-go{direction:ltr}
 @media print{ .dialog:has(.ps) .dh{display:none!important} }
+
+.wk-signs{width:100%;border-collapse:collapse;margin-top:26px;font-size:13px}.wk-signs th{text-align:left;font-weight:700;padding:10px 6px;white-space:nowrap;width:1%}.wk-signs td{padding:10px 6px;border-bottom:1px solid #999}.wk-signs td.wk-sn{width:45%}.wk-signs td.wk-sg{width:30%}
+@media print{ .wk-sheet table.t{font-size:11px} .wk-sheet .t td,.wk-sheet .t th{padding:4px 5px} }
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -4562,6 +4565,14 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("🎲 سحب مخصص","🎲 Custom draw","🎲 Выборка с настройками");
   add("أسبوعي","Weekly","Еженедельная");
   add("سحب أسبوعي","Weekly draw","Недельная выборка");
+  add("وقت الدخول","Time in","Время входа");
+  add("وقت الخروج","Time out","Время выхода");
+  add("المسمى الوظيفي","Job title","Должность");
+  add("العلامات الحيوية","Vital signs","Жизненные показатели");
+  add("وقت أول حالة","First sample time","Время первой пробы");
+  add("الممرض المسؤول","Nurse in charge","Ответственная медсестра");
+  add("💓 كل العلامات الحيوية Normal","💓 All vital signs Normal","💓 Все показатели Normal");
+  add("كل حالة ربع ساعة: وقت الخروج = وقت الدخول + 15 دقيقة، والحالة اللي بعدها بتبدأ وقت خروج اللي قبلها.","Each sample takes 15 minutes: time out = time in + 15 minutes, and the next sample starts when the previous one leaves.","Каждая проба — 15 минут: выход = вход + 15 минут, следующая начинается, когда уходит предыдущая.");
   add("الاسم بالإنجليزي (الاسم التجاري / العلمي)","English name (brand / generic)","Название на английском (торговое / международное)");
   add("الاسم بالإنجليزي","English name","Название на английском");
   add("الاسم التجاري","Brand name","Торговое название");
@@ -5868,45 +5879,72 @@ function wkForm(){
     actions:{'m-ok':function(){ read(); var p=pool().slice(); if(!p.length){ mErr('مفيش حد في المجموعة دي'); return; }
       var k=Math.min(o.n||0,p.length); if(!(k>0)){ mErr('اكتب العدد'); return; }
       for(var i=p.length-1;i>0;i--){ var j=rndInt(i+1), t=p[i]; p[i]=p[j]; p[j]=t; }
-      var pick=p.slice(0,k).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }).map(function(x){ var f=D.pById[x.id]||x; return {id:x.id,name:x.name,empId:x.empId||'',dept:f.dept||f.job||x.dept||'',res:'',sub:''}; });
+      var pick=p.slice(0,k).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }).map(function(x){ var f=D.pById[x.id]||x; return {id:x.id,name:x.name,empId:x.empId||'',dept:f.dept||x.dept||'',job:String(f.job||'').trim()||'WORKER',res:'',sub:''}; });
       var note=[o.src==='tested'?'من اللي اتعملهم تحليل قبل كده':'كل العمال',o.src==='tested'?(o.res==='Negative'?'سلبي بس':(o.res==='Positive'?'إيجابي بس':'إيجابي وسلبي')):'',o.type?AR.ptype[o.type]:'',o.dept||'',o.days?'استبعاد آخر '+o.days+' يوم':'',o.needId?'برقم موظف':''].filter(Boolean).join(' · ')+' — من '+p.length;
       wkEdit({id:'',date:today(),people:pick,pool:note},o); }}});
 }
+// Times: each sample takes 15 minutes, one after the other, from the first sample's time.
+function wkHM(m){ m=((m%1440)+1440)%1440; return pad(Math.floor(m/60))+':'+pad(m%60); }
+function wkMin(t){ var x=String(t||'').split(':'); return (+x[0])*60+(+x[1]); }
+function wkNowQ(){ var d=new Date(), m=d.getHours()*60+d.getMinutes(); return wkHM(Math.ceil(m/15)*15); }
+function wkTimes(pp,start){ if(!/^\d{2}:\d{2}$/.test(start||'')) return; var m=wkMin(start); pp.forEach(function(p,i){ p.tin=wkHM(m+15*i); p.tout=wkHM(m+15*i+15); }); }
+function wkMeta(d){ try{ return JSON.parse(d.meta||'{}')||{}; }catch(e){ return {}; } }
+function wkJob(p){ var f=D.pById[p.id]||{}; return String(p.job||f.job||'').trim()||'WORKER'; }
+function wkNurses(){ return (S.data.staff||[]).filter(function(x){ return x.status!=='Inactive'&&/تمريض|ممرض|nurse/i.test(String(x.job||'')); }).map(function(x){ return x.name; }); }
+// Who signs the weekly sheet. NEPT has its fixed names; other clinics get blank lines until they're set (setting "wkSign" as JSON overrides).
+function wkSigners(nurse){
+  var c=null; try{ c=JSON.parse(setg('wkSign')||'null'); }catch(e){}
+  if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',adv:'Nept Medical Advisor — Dr. ALMAZ SHAIMARDANOV',hse:'NEPT HSE Department — Mr. ILDAR SHANIPOV'}:{doc:'',adv:'',hse:''};
+  return [['Supervising Physician',c.doc],['Nurse in Charge',nurse?'Mr. '+nurse:''],['Reviewed by',c.adv],['Approved by',c.hse]];
+}
 function wkEdit(d,redo){
-  var pp=d.people.map(function(p){ return {id:p.id,name:p.name,empId:p.empId,dept:p.dept,res:p.res||'',sub:p.sub||''}; }), subs=D.list('substance');
-  function row(p,i){ return '<tr data-i="'+i+'"><td>'+(i+1)+'</td><td>'+dv(p.name)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="ltr">'+esc(p.id)+'</td><td class="small">'+esc(p.dept)+'</td>'+
+  var meta=d.meta||{}, pp=d.people.map(function(p){ return {id:p.id,name:p.name,empId:p.empId,dept:p.dept,job:wkJob(p),res:p.res||'',sub:p.sub||'',tin:p.tin||'',tout:p.tout||'',vit:p.vit||''}; }), subs=D.list('substance');
+  var start=meta.start||(pp[0]&&pp[0].tin)||wkNowQ(), nurses=wkNurses(), nurse=meta.nurse!==undefined?meta.nurse:((S.duty&&nurses.indexOf(S.duty.name)>=0)?S.duty.name:(nurses[0]||''));
+  if(!pp.every(function(p){ return p.tin; })) wkTimes(pp,start);
+  function row(p,i){ return '<tr data-i="'+i+'"><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin)+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(p.job)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(p.dept)+'</td>'+
+    '<td><input class="wk-v" value="'+esc(p.vit)+'" placeholder="Normal" style="width:110px"></td>'+
     '<td><select class="wk-r"><option value="">—</option><option value="Negative" '+(p.res==='Negative'?'selected':'')+'>سلبي</option><option value="Positive" '+(p.res==='Positive'?'selected':'')+'>إيجابي</option></select></td>'+
-    '<td><select class="wk-s" '+(p.res==='Positive'?'':'disabled')+'><option value="">—</option>'+subs.map(function(s){ return '<option '+(s===p.sub?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></td></tr>'; }
-  function draw(){ $('#wk_t').innerHTML='<tr><th>#</th><th>الاسم</th><th>رقم الموظف</th><th>الكود</th><th>القسم</th><th>النتيجة</th><th>المادة (لو إيجابي)</th></tr>'+pp.map(row).join(''); }
+    '<td><select class="wk-s" '+(p.res==='Positive'?'':'disabled')+'><option value="">—</option>'+subs.map(function(s){ return '<option '+(s===p.sub?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></td><td class="ltr">'+esc(p.tout)+'</td></tr>'; }
+  function draw(){ $('#wk_t').innerHTML='<tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة (لو إيجابي)</th><th>وقت الخروج</th></tr>'+pp.map(row).join(''); }
   function save(print){
     var bad=pp.filter(function(p){ return p.res==='Positive'&&!p.sub; }); if(bad.length&&!confirm('فيه نتيجة إيجابي من غير المادة. تكمّل؟')) return;
-    call('api_saveWeekly',{id:d.id||'',people:pp,pool:d.id?'':d.pool,log:$('#wk_log').checked}).then(function(r){ wkSaveLocal(r); closeModal(); toast('اتحفظ ✅'); if(S.page==='drug') render(); if(print) wkPrint(r.draw.id); }).catch(function(e){ mErr(errMsg(e)); }); }
+    call('api_saveWeekly',{id:d.id||'',people:pp,pool:d.id?'':d.pool,log:$('#wk_log').checked,meta:{start:start,nurse:nurse}}).then(function(r){ wkSaveLocal(r); closeModal(); toast('اتحفظ ✅'); if(S.page==='drug') render(); if(print) wkPrint(r.draw.id); }).catch(function(e){ mErr(errMsg(e)); }); }
   openModal({title:(d.id?'عينة الأسبوع '+d.id:'عينة الأسبوع الجديدة'),size:'wide',body:
     (d.pool?'<div class="muted small no-print wk-note" style="margin-bottom:8px">📝 '+esc(d.pool)+'<br><span style="opacity:.8">الملاحظة دي بتظهر في السيستم بس، ومش بتطلع في الورقة المطبوعة.</span></div>':'')+
-    '<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">'+'<span>📅 تاريخ السحب والتحليل: <b>'+fd(d.date||today())+'</b></span>'+'<button class="btn sm" data-act="wk-allneg">الكل سلبي</button><button class="btn sm" data-act="wk-clear">امسح النتايج</button>'+
+    '<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">'+'<span>📅 تاريخ السحب والتحليل: <b>'+fd(d.date||today())+'</b></span>'+
+    fld('وقت أول حالة','<input type="time" id="wk_st" value="'+esc(start)+'" step="900">')+
+    fld('الممرض المسؤول','<select id="wk_nu"><option value="">—</option>'+nurses.map(function(x){ return '<option '+(x===nurse?'selected':'')+'>'+esc(x)+'</option>'; }).join('')+'</select>')+
+    '</div><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" data-act="wk-allnorm">💓 كل العلامات الحيوية Normal</button><button class="btn sm" data-act="wk-allneg">الكل سلبي</button><button class="btn sm" data-act="wk-clear">امسح النتايج</button>'+
     '<label class="chk"><input type="checkbox" id="wk_log" checked> سجّل النتايج في سجل تحاليل المخدرات</label></div>'+
-    '<div class="tbl-wrap" style="max-height:55vh"><table class="t" id="wk_t"></table></div>',
+    '<div class="muted small" style="margin-bottom:6px">كل حالة ربع ساعة: وقت الخروج = وقت الدخول + 15 دقيقة، والحالة اللي بعدها بتبدأ وقت خروج اللي قبلها.</div>'+
+    '<div class="tbl-wrap" style="max-height:52vh"><table class="t" id="wk_t"></table></div>',
     footer:'<button class="btn pri" data-act="wk-saveprint">💾 حفظ وطباعة</button><button class="btn" data-act="m-ok">💾 حفظ</button>'+(!d.id&&redo?'<button class="btn" data-act="wk-again">🎲 سحب تاني</button>':'')+'<button class="btn" data-act="mclose">إلغاء</button>',
-    after:function(){ draw(); $('#wk_t').addEventListener('change',function(e){ var tr=e.target.closest('tr[data-i]'); if(!tr) return; var p=pp[+tr.dataset.i];
+    after:function(){ draw();
+      $('#wk_st').addEventListener('change',function(){ if(/^\d{2}:\d{2}$/.test(this.value)){ start=this.value; wkTimes(pp,start); draw(); } });
+      $('#wk_nu').addEventListener('change',function(){ nurse=this.value; });
+      $('#wk_t').addEventListener('input',function(e){ if(e.target.classList.contains('wk-v')){ var tr=e.target.closest('tr[data-i]'); pp[+tr.dataset.i].vit=e.target.value; } });
+      $('#wk_t').addEventListener('change',function(e){ var tr=e.target.closest('tr[data-i]'); if(!tr) return; var p=pp[+tr.dataset.i];
       if(e.target.classList.contains('wk-r')){ p.res=e.target.value; if(p.res!=='Positive') p.sub=''; draw(); } else if(e.target.classList.contains('wk-s')) p.sub=e.target.value; }); },
     actions:{'m-ok':function(){ save(false); },'wk-saveprint':function(){ save(true); },
+      'wk-allnorm':function(){ pp.forEach(function(p){ p.vit='Normal'; }); draw(); },
       'wk-allneg':function(){ pp.forEach(function(p){ p.res='Negative'; p.sub=''; }); draw(); },
       'wk-clear':function(){ pp.forEach(function(p){ p.res=''; p.sub=''; }); draw(); },
       'wk-again':function(){ closeModal(); wkForm(); }}});
 }
 function wkPrint(id){
-  var d=(S.data.draws||[]).filter(function(x){ return x.id===id; })[0]; if(!d) return; var pp=wkPeople(d), ws=d.week||wkOf(d.date);
+  var d=(S.data.draws||[]).filter(function(x){ return x.id===id; })[0]; if(!d) return; var pp=wkPeople(d), meta=wkMeta(d);
+  if(!pp.every(function(p){ return p.tin; })&&meta.start) wkTimes(pp,meta.start);
   var lbl=function(r){ return r==='Positive'?'إيجابي':(r==='Negative'?'سلبي':''); };
-  openModal({title:'كشف التحليل العشوائي الأسبوعي',size:'wide',body:'<div class="ps draw-sheet">'+printHead('كشف تحليل المخدرات العشوائي الأسبوعي')+
+  openModal({title:'كشف التحليل العشوائي الأسبوعي',size:'wide',body:'<div class="ps draw-sheet wk-sheet">'+printHead('كشف تحليل المخدرات العشوائي الأسبوعي')+
     '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span>رقم السحب: <b class="ltr">'+esc(d.id)+'</b></span><span>تاريخ السحب والتحليل: <b>'+fd(d.date)+'</b></span><span>عدد العينات: <b>'+pp.length+'</b></span></div>'+
-    '<table class="t"><tr><th>#</th><th>الاسم</th><th>رقم الموظف</th><th>الكود</th><th>القسم</th><th>النتيجة</th><th>المادة</th><th>توقيع العامل</th></tr>'+
-    pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+dv(p.name)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="ltr">'+esc(p.id)+'</td><td class="small">'+esc(p.dept)+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
-    '<div class="row" style="justify-content:space-between;margin-top:28px"><span>اسم وتوقيع المسؤول: ____________________</span><span>اعتماد: ____________________</span></div></div>',
+    '<table class="t"><tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة</th><th>وقت الخروج</th><th>توقيع العامل</th></tr>'+
+    pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin||'')+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(wkJob(p))+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(p.dept)+'</td><td'+(p.vit?'':' class="sig"')+'>'+esc(p.vit||'')+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="ltr">'+esc(p.tout||'')+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
+    '<table class="wk-signs notr" dir="ltr">'+wkSigners(meta.nurse).map(function(x){ return '<tr><th>'+esc(x[0])+':</th><td class="wk-sn">'+esc(x[1]||'')+'</td><th>Signature:</th><td class="wk-sg"></td></tr>'; }).join('')+'</table></div>',
     footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button>'+(canWrite()?'<button class="btn" data-act="wk-edit2" data-id="'+esc(d.id)+'">✏️ تعديل النتايج</button>':'')+'<button class="btn" data-act="mclose">إغلاق</button>',
     actions:{'wk-edit2':function(){ closeModal(); ACTIONS['wk-open']({dataset:{id:d.id}}); }}});
 }
 ACTIONS['wk-new']=function(){ wkForm(); };
-ACTIONS['wk-open']=function(el){ var d=(S.data.draws||[]).filter(function(x){ return x.id===el.dataset.id; })[0]; if(d) wkEdit({id:d.id,date:d.date,people:wkPeople(d),pool:d.pool}); };
+ACTIONS['wk-open']=function(el){ var d=(S.data.draws||[]).filter(function(x){ return x.id===el.dataset.id; })[0]; if(d) wkEdit({id:d.id,date:d.date,people:wkPeople(d),pool:d.pool,meta:wkMeta(d)}); };
 ACTIONS['wk-print']=function(el){ wkPrint(el.dataset.id); };
 ACTIONS['draw-print']=function(el){ var d=(S.data.draws||[]).filter(function(x){return x.id===el.dataset.id;})[0]; if(!d) return; if(d.kind==='weekly') wkPrint(d.id); else drawSheet(JSON.parse(d.people||'[]'),d.pool,d.id,d.date); };
 RO_ACTS['wk-new']=1; RO_ACTS['wk-open']=1;
