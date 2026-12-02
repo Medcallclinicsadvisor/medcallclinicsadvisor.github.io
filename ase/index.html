@@ -1227,6 +1227,28 @@ html[dir=ltr] .hq-go{direction:ltr}
 .hq-tb{display:grid;grid-template-columns:minmax(90px,1.2fr) 2fr 34px 40px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.hq-tb .hq-bar{margin:0;height:8px}.hq-tb b{text-align:end}
 .hq-dx{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.hq-dx span{background:var(--soft,#f1f5f4);border-radius:10px;padding:2px 8px;font-size:12px}
 @media print{body.hqpc .hq-box,body.hqpc .hq-head{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.hqpc .hq-svg{max-height:190px}}
+/* weekly drug sheet: clean A4-landscape print (v70) */
+.wk-sheet .ps-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;border-bottom:2.5px solid #0f766e;padding:4px 0 12px;margin-bottom:14px}
+.wk-sheet .ps-head>:first-child{justify-self:start}.wk-sheet .ps-head>:last-child{justify-self:end}
+.wk-sheet .ps-head img{max-height:76px;max-width:230px;width:auto;height:auto;object-fit:contain;display:block}
+.wk-sheet .ps-t b{font-size:25px;font-weight:800;letter-spacing:.2px;line-height:1.35}.wk-sheet .ps-t small{display:block;font-size:13px;margin-top:2px}
+.wk-sheet .wk-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:13px}
+.wk-sheet table.t{width:100%!important;max-width:none!important;display:table!important;border-collapse:collapse}
+@media print{
+  html,body{background:#fff!important}
+  body.printing-modal:has(.ps-head) #printBrand{display:none!important}
+  body.printing-modal .dialog:has(.wk-sheet){max-width:none!important;width:100%!important;margin:0!important;border:0!important;border-radius:0!important}
+  body.printing-modal .dialog:has(.wk-sheet) .db{padding:0!important;max-height:none!important;overflow:visible!important}
+  .wk-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wk-sheet table.t{font-size:11.5px}
+  .wk-sheet .t th{background:#eef6f5!important;color:#0f3d39;font-weight:700;border:1px solid #b9cfcc;padding:6px 6px}
+  .wk-sheet .t td{border:1px solid #c9d6d4;padding:4px 6px;height:22px;vertical-align:middle}
+  .wk-sheet .t tr{break-inside:avoid;page-break-inside:avoid}
+  .wk-sheet .t .sig{border-bottom:1px solid #c9d6d4;min-width:110px}
+  .wk-sheet .wk-signs{margin-top:16px;gap:10px 48px}
+  .wk-sheet .wk-sb{min-height:0}
+  .wk-sheet .wk-signs .wk-sl{margin-top:16px}
+}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -6039,16 +6061,17 @@ function wkPrint(id){
   if(!pp.every(function(p){ return p.tin; })&&meta.start) wkTimes(pp,meta.start);
   var lbl=function(r){ return r==='Positive'?'إيجابي':(r==='Negative'?'سلبي':''); };
   openModal({title:'كشف التحليل العشوائي الأسبوعي',size:'wide',body:'<div class="ps draw-sheet wk-sheet">'+printHead('كشف تحليل المخدرات العشوائي الأسبوعي')+
-    '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span>رقم السحب: <b class="ltr">'+esc(d.id)+'</b></span><span>تاريخ السحب والتحليل: <b>'+fd(d.date)+'</b></span><span>عدد العينات: <b>'+pp.length+'</b></span></div>'+
+    '<div class="wk-meta"><span>رقم السحب: <b class="ltr">'+esc(d.id)+'</b></span><span>تاريخ السحب والتحليل: <b>'+fd(d.date)+'</b></span><span>عدد العينات: <b>'+pp.length+'</b></span></div>'+
     '<table class="t"><tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة</th><th>وقت الخروج</th><th>توقيع العامل</th></tr>'+
     pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin||'')+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(wkJob(p))+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(wkDeptOf(p))+'</td><td'+(p.vit?'':' class="sig"')+'>'+esc(p.vit||'')+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="ltr">'+esc(p.tout||'')+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
     '<div class="wk-signs notr" dir="ltr">'+wkSigners(meta.nurse).map(function(x){ return '<div class="wk-sb"><div class="wk-role">'+esc(x[0])+'</div><div class="wk-nm">'+esc(x[1]||'')+'</div><div class="wk-pos">'+esc(x[2]||'')+'</div><div class="wk-sl"><span>Signature</span><i></i><span>Date</span><i class="d"></i></div></div>'; }).join('')+'</div></div>',
-    footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button>'+(canWrite()?'<button class="btn" data-act="wk-edit2" data-id="'+esc(d.id)+'">✏️ تعديل النتايج</button>':'')+'<button class="btn" data-act="mclose">إغلاق</button>',
+    footer:'<button class="btn pri" data-act="wk-doprint">🖨 طباعة</button>'+(canWrite()?'<button class="btn" data-act="wk-edit2" data-id="'+esc(d.id)+'">✏️ تعديل النتايج</button>':'')+'<button class="btn" data-act="mclose">إغلاق</button>',
     actions:{'wk-edit2':function(){ closeModal(); ACTIONS['wk-open']({dataset:{id:d.id}}); }}});
 }
 ACTIONS['wk-new']=function(){ wkForm(); };
 ACTIONS['wk-open']=function(el){ var d=(S.data.draws||[]).filter(function(x){ return x.id===el.dataset.id; })[0]; if(d) wkEdit({id:d.id,date:d.date,people:wkPeople(d),pool:d.pool,meta:wkMeta(d)}); };
 ACTIONS['wk-print']=function(el){ wkPrint(el.dataset.id); };
+ACTIONS['wk-doprint']=function(){ var st=document.createElement('style'); st.textContent='@page{size:A4 landscape;margin:9mm 10mm}'; document.head.appendChild(st); document.body.classList.add('printing-modal'); window.print(); setTimeout(function(){ document.body.classList.remove('printing-modal'); st.remove(); },800); };
 ACTIONS['draw-print']=function(el){ var d=(S.data.draws||[]).filter(function(x){return x.id===el.dataset.id;})[0]; if(!d) return; if(d.kind==='weekly') wkPrint(d.id); else drawSheet(JSON.parse(d.people||'[]'),d.pool,d.id,d.date); };
 RO_ACTS['wk-new']=1; RO_ACTS['wk-open']=1;
 // Excel export follows the same filters as the screen (dates, result, search) and says where each test came from.
