@@ -4005,9 +4005,10 @@ function exStart(id){
 function exShowResult(e,r,ans,who,auto){
   var EL=exLoc(e), c=EL.c, p=n(r.pct), ok=r.passed==='Yes';
   var body='<div class="ex-res '+(ok?'ok':'bad')+'"><div class="ex-ring" style="--p:'+p+'"><b>'+p+'%</b></div><div><h3>'+(ok?'ناجح 🎉':'محتاج يعيد')+'</h3><div>'+esc(who.name||r.staffName)+' · <span class="notr" dir="auto">'+esc(EL.title)+'</span></div><div class="muted">الدرجة '+n(r.score)+' '+OFW()+' '+n(r.total)+(n(r.durationSec)?' · الوقت <span class="ltr">'+fmtSec(r.durationSec)+'</span>':'')+(auto?' · اتسلّم لما الوقت خلص':'')+'</div></div></div>';
-  if(e.kind==='mcq') body+='<h4 style="margin:16px 0 8px">مراجعة الإجابات</h4>'+c.map(function(q,i){ var a=ans[i], good=a===q.c; return '<div class="ex-rv '+(good?'ok':'bad')+'"><b>'+(i+1)+'. '+dv(q.q)+'</b>'+(a!==null&&a!==undefined&&!good?'<div class="bad">✗ إجابتك: '+dv(q.o[a])+'</div>':'')+(a===null||a===undefined?'<div class="bad">✗ متجاوبش</div>':'')+'<div class="okc">✓ '+dv(q.o[q.c])+'</div>'+(q.e?'<div class="muted small">💡 '+dv(q.e)+'</div>':'')+'</div>'; }).join('');
-  else if(e.kind==='scenario') body+='<h4 style="margin:16px 0 8px">المسار</h4>'+(ans||[]).map(function(pp,i){ var s=c[pp[0]], o=s&&s.o[pp[1]]; if(!o) return ''; var mx=Math.max.apply(null,s.o.map(function(z){ return n(z.p); })), cls=n(o.p)>=mx?'ok':(n(o.p)>0?'mid':'bad'); return '<div class="ex-rv '+cls+'"><b>'+(i+1)+'.</b> <span class="muted" style="white-space:pre-line">'+dv(s.t)+'</span><div><b>→ '+dv(o.t)+'</b> <span class="muted small" dir="ltr">('+n(o.p)+' / '+mx+')</span></div>'+(o.f?'<div class="small">'+dv(o.f)+'</div>':'')+'</div>'; }).join('');
-  else body+='<h4 style="margin:16px 0 8px">الخطوات</h4>'+c.map(function(x,i){ var d=ans&&ans[i]===true; return '<div class="ex-rv '+(d?'ok':(x.k?'bad':'mid'))+'">'+(d?'✓ ':'✗ ')+dv(x.t)+(x.k?' <b class="sk-k">★</b>':'')+'</div>'; }).join('')+(r.notes?'<div class="prof-sec" style="margin-top:10px"><h4>ملاحظات المقيّم</h4><div style="white-space:pre-line">'+esc(r.notes)+'</div></div>':'');
+  if(r.at&&e.updatedAt&&String(r.at)<String(e.updatedAt)) body+='<div class="ex-stale muted" style="margin-top:14px">ℹ️ الامتحان ده اتعدّل بعد الحل ده، فمراجعة الإجابات سؤال بسؤال مش متاحة. الدرجة محفوظة زي ما هي.</div>';
+  else if(e.kind==='mcq') body+='<h4 style="margin:16px 0 8px">مراجعة الإجابات</h4>'+c.map(function(q,i){ var a=ans[i], good=a===q.c; return '<div class="ex-rv '+(good?'ok':'bad')+'"><b>'+(i+1)+'. '+dv(q.q)+'</b>'+(a!==null&&a!==undefined&&!good?'<div class="bad">✗ إجابتك: '+dv(q.o[a])+'</div>':'')+(a===null||a===undefined?'<div class="bad">✗ متجاوبش</div>':'')+'<div class="okc">✓ '+dv(q.o[q.c])+'</div>'+(q.e?'<div class="muted small">💡 '+dv(q.e)+'</div>':'')+'</div>'; }).join('');
+  else if(e.kind==='scenario'&&!(r.at&&e.updatedAt&&String(r.at)<String(e.updatedAt))) body+='<h4 style="margin:16px 0 8px">المسار</h4>'+(ans||[]).map(function(pp,i){ var s=c[pp[0]], o=s&&s.o[pp[1]]; if(!o) return ''; var mx=Math.max.apply(null,s.o.map(function(z){ return n(z.p); })), cls=n(o.p)>=mx?'ok':(n(o.p)>0?'mid':'bad'); return '<div class="ex-rv '+cls+'"><b>'+(i+1)+'.</b> <span class="muted" style="white-space:pre-line">'+dv(s.t)+'</span><div><b>→ '+dv(o.t)+'</b> <span class="muted small" dir="ltr">('+n(o.p)+' / '+mx+')</span></div>'+(o.f?'<div class="small">'+dv(o.f)+'</div>':'')+'</div>'; }).join('');
+  else if(!(r.at&&e.updatedAt&&String(r.at)<String(e.updatedAt))) body+='<h4 style="margin:16px 0 8px">الخطوات</h4>'+c.map(function(x,i){ var d=ans&&ans[i]===true; return '<div class="ex-rv '+(d?'ok':(x.k?'bad':'mid'))+'">'+(d?'✓ ':'✗ ')+dv(x.t)+(x.k?' <b class="sk-k">★</b>':'')+'</div>'; }).join('')+(r.notes?'<div class="prof-sec" style="margin-top:10px"><h4>ملاحظات المقيّم</h4><div style="white-space:pre-line">'+esc(r.notes)+'</div></div>':'');
   if(MODAL) MODAL.locked=false;
   openModal({title:'النتيجة',size:'wide',body:'<div class="ps">'+printHead('نتيجة '+EX_KINDS[e.kind][0])+body+'</div>',footer:'<button class="btn pri" data-act="mclose">تمام</button><button class="btn" data-act="print-modal">🖨 طباعة</button>',onClose:function(){ if(S.page==='training') render(); }});
   if(S.page==='training') setTimeout(render,0);
@@ -4560,6 +4561,12 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("✏️ تعديل النتايج","✏️ Edit results","✏️ Изменить результаты");
   add("🎲 سحب مخصص","🎲 Custom draw","🎲 Выборка с настройками");
   add("أسبوعي","Weekly","Еженедельная");
+  add("سحب أسبوعي","Weekly draw","Недельная выборка");
+  add("الاسم بالإنجليزي (الاسم التجاري / العلمي)","English name (brand / generic)","Название на английском (торговое / международное)");
+  add("الاسم بالإنجليزي","English name","Название на английском");
+  add("الاسم التجاري","Brand name","Торговое название");
+  add("العلمي","Generic","Международное");
+  add("ℹ️ الامتحان ده اتعدّل بعد الحل ده، فمراجعة الإجابات سؤال بسؤال مش متاحة. الدرجة محفوظة زي ما هي.","ℹ️ This exam was changed after this attempt, so the question-by-question review is not available. The score is kept as it was.","ℹ️ Тест изменён после этой попытки, поэтому разбор по вопросам недоступен. Оценка сохранена.");
   add("مخصص","Custom","С настройками");
   add("النتايج","Results","Результаты");
   add("طريقة الاختيار","How chosen","Способ выбора");
