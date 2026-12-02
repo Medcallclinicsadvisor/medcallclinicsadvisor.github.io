@@ -5691,33 +5691,108 @@ ACTIONS['hq-hand']=function(el){
 };
 
 /* ---------- Medcall management: comparison, morning summary, monthly report ---------- */
-function hqRange(k){ var t=today(), m0=t.slice(0,8)+'01';
+function hqRange(k,u){ var t=today(), m0=t.slice(0,8)+'01';
+  if(k==='c'&&u&&u.cf&&u.ct&&u.cf<=u.ct) return [u.cf,u.ct];
   if(k==='last'){ var e=addDays(m0,-1); return [e.slice(0,8)+'01',e]; }
   if(k==='q') return [addDays(t,-89),t];
   if(k==='y') return [t.slice(0,4)+'-01-01',t];
   return [m0,t]; }
-function hqCmpLoad(u){ var r=hqRange(u.per||'m'); u.cmpBusy=1; call('api_hqCompare',r[0],r[1]).then(function(d){ u.cmp=d; u.cmpBusy=0; if(S.page==='hq') render(); }).catch(function(e){ u.cmpBusy=0; toast(errMsg(e),true); }); }
+function hqCmpLoad(u){ var r=hqRange(u.per||'m',u); u.cmpBusy=1; call('api_hqCompare',r[0],r[1]).then(function(d){ u.cmp=d; u.cmpBusy=0; if(S.page==='hq') render(); }).catch(function(e){ u.cmpBusy=0; u.cmpErr=errMsg(e); if(S.page==='hq') render(); }); }
+var HQ_COL=['#0f766e','#c2410c','#4f46e5','#be185d','#0369a1'];
+function hqN(v,dp){ if(v===null||v===undefined||v==='') return '—'; v=Number(v); return isNaN(v)?'—':(dp?(Math.round(v*10)/10).toLocaleString('en'):Math.round(v).toLocaleString('en')); }
+function hqPct(a,b){ return b?Math.round(a/b*1000)/10:0; }
+function hqDelta(cur,prev,goodUp){ if(prev===undefined||prev===null) return ''; cur=Number(cur)||0; prev=Number(prev)||0; if(!prev&&!cur) return '<span class="hqd eq">—</span>';
+  if(!prev) return '<span class="hqd '+(goodUp===null?'eq':(goodUp?'up':'dn'))+'">'+esc(ML('جديد','new','новое'))+'</span>';
+  var p=Math.round((cur-prev)/prev*100), cls=p===0||goodUp===null?'eq':((p>0)===goodUp?'up':'dn'); return '<span class="hqd '+cls+'">'+(p>0?'▲':(p<0?'▼':'■'))+' '+Math.abs(p)+'%</span>'; }
+function hqChart(C){
+  var W=720,H=200,pl=34,pr=22,pt=12,pb=26, pts=C[0]&&C[0].series?C[0].series.points:[]; if(!pts.length) return '';
+  var max=1; C.forEach(function(c){ (c.series.points||[]).forEach(function(p){ if(p[1]>max) max=p[1]; }); }); max=Math.ceil(max*1.15);
+  var n=pts.length, x=function(i){ return pl+(n<2?0:i*(W-pl-pr)/(n-1)); }, y=function(v){ return pt+(H-pt-pb)*(1-v/max); };
+  var g='', tk=4; for(var k=0;k<=tk;k++){ var v=Math.round(max*k/tk), yy=y(v); g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'" stroke="currentColor" stroke-opacity=".12"/><text x="'+(pl-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="currentColor" fill-opacity=".6">'+v+'</text>'; }
+  var step=Math.max(1,Math.ceil(n/8)), unit=C[0].series.unit;
+  pts.forEach(function(p,i){ if(i%step&&i!==n-1) return; var lb=unit==='m'?p[0].slice(5,7)+'/'+p[0].slice(2,4):fd(p[0]).slice(0,5); g+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="'+(i===n-1&&n>1?'end':(i===0?'start':'middle'))+'" font-size="10" fill="currentColor" fill-opacity=".6">'+lb+'</text>'; });
+  C.forEach(function(c,ci){ var col=HQ_COL[ci%HQ_COL.length], P=(c.series.points||[]).map(function(p,i){ return x(i).toFixed(1)+','+y(p[1]).toFixed(1); });
+    g+='<polyline fill="none" stroke="'+col+'" stroke-width="2.2" stroke-linejoin="round" points="'+P.join(' ')+'"/>'+(n<=31?(c.series.points||[]).map(function(p,i){ return '<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p[1]).toFixed(1)+'" r="2.6" fill="'+col+'"><title>'+esc(c.name)+' · '+p[0]+': '+p[1]+'</title></circle>'; }).join(''):''); });
+  var lg=C.map(function(c,ci){ return '<span class="hq-leg"><i style="background:'+HQ_COL[ci%HQ_COL.length]+'"></i>'+esc(c.name)+'</span>'; }).join('');
+  return '<div class="hq-box"><div class="hq-bh"><b>'+esc(ML('عدد الحالات على مدار الفترة','Cases over the period','Обращения за период'))+'</b><span class="muted small">'+esc(unit==='d'?ML('يومي','daily','по дням'):(unit==='w'?ML('أسبوعي','weekly','по неделям'):ML('شهري','monthly','по месяцам')))+'</span><span class="sp"></span>'+lg+'</div><svg viewBox="0 0 '+W+' '+H+'" class="hq-svg" direction="ltr" style="direction:ltr" role="img">'+g+'</svg></div>';
+}
+function hqInsights(C){
+  var out=[], nm=function(c){ return '<b>'+esc(c.name)+'</b>'; };
+  if(C.length>=2){ var a=C.slice().sort(function(x,y){ return y.cases-x.cases; }); if(a[0].cases&&a[1].cases) out.push(ML(nm(a[0])+' استقبلت حالات أكتر بـ ',nm(a[0])+' saw ',nm(a[0])+' приняла на ')+'<b>'+Math.round((a[0].cases-a[1].cases)/a[1].cases*100)+'%</b>'+ML(' من '+nm(a[1])+'.',' more cases than '+nm(a[1])+'.','% больше, чем '+nm(a[1])+'.')); }
+  C.forEach(function(c){
+    if(c.prev&&c.prev.cases){ var p=Math.round((c.cases-c.prev.cases)/c.prev.cases*100); if(Math.abs(p)>=20) out.push(nm(c)+ML(': الحالات '+(p>0?'زادت':'قلت')+' ',': cases '+(p>0?'up':'down')+' ',': обращения '+(p>0?'выросли':'снизились')+' на ')+'<b>'+Math.abs(p)+'%</b>'+ML(' عن الفترة اللي قبلها.',' vs the previous period.',' к прошлому периоду.')); }
+    if(c.cases&&hqPct(c.referrals+c.ambulance,c.cases)>=10) out.push(nm(c)+ML(': نسبة التحويل والإسعاف عالية (',': high referral/ambulance rate (',': высокая доля направлений/скорой (')+hqPct(c.referrals+c.ambulance,c.cases)+'%).');
+    if(c.drugTests&&c.positive) out.push(nm(c)+ML(': '+c.positive+' تحليل إيجابي من '+c.drugTests+' ('+hqPct(c.positive,c.drugTests)+'%).',': '+c.positive+' positive of '+c.drugTests+' drug tests ('+hqPct(c.positive,c.drugTests)+'%).',': '+c.positive+' положительных из '+c.drugTests+' ('+hqPct(c.positive,c.drugTests)+'%).'));
+    if(c.days&&c.logsPct<60) out.push(nm(c)+ML(': الالتزام بالسجلات اليومية '+c.logsPct+'% بس.',': daily log compliance only '+c.logsPct+'%.',': журналы заполнены лишь на '+c.logsPct+'%.'));
+    if(c.stockOut) out.push(nm(c)+ML(': '+c.stockOut+' صنف خلصان من المخزون دلوقتي.',': '+c.stockOut+' items out of stock now.',': '+c.stockOut+' позиций нет в наличии.'));
+    if(c.injLTI) out.push(nm(c)+ML(': '+c.injLTI+' إصابة عمل بأيام ضايعة ('+c.injDays+' يوم).',': '+c.injLTI+' lost-time injuries ('+c.injDays+' days).',': '+c.injLTI+' травм с потерей времени ('+c.injDays+' дн.).'));
+  });
+  if(!out.length) return '';
+  return '<div class="hq-box"><div class="hq-bh"><b>'+esc(ML('أهم الملاحظات','Key points','Главное'))+'</b></div><ul class="hq-ins">'+out.slice(0,8).map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div>';
+}
 function hqCmpHtml(u){
-  if(!u.cmp&&!u.cmpBusy) hqCmpLoad(u);
-  var P=[['m',ML('الشهر ده','This month','Этот месяц')],['last',ML('الشهر اللي فات','Last month','Прошлый месяц')],['q',ML('آخر 3 شهور','Last 3 months','3 месяца')],['y',ML('السنة دي','This year','Этот год')]];
-  var h='<div class="card hq-cmp" style="margin-top:16px"><div class="bd"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">'+esc(ML('📊 مقارنة العيادات','📊 Clinic comparison','📊 Сравнение клиник'))+'</h3>'+
-    '<div class="row no-print" style="gap:6px;flex-wrap:wrap">'+P.map(function(p){ return '<button class="chip'+((u.per||'m')===p[0]?' on':'')+'" data-act="hq-per" data-v="'+p[0]+'">'+esc(p[1])+'</button>'; }).join('')+'<button class="btn sm" data-act="hq-cmp-print">🖨 '+esc(ML('طباعة / PDF','Print / PDF','Печать / PDF'))+'</button></div></div>';
-  if(!u.cmp) return h+'<div class="empty">'+esc(ML('بيحمّل…','Loading…','Загрузка…'))+'</div></div></div>';
-  var C=u.cmp.clinics.filter(function(c){ return !c.error; });
-  h+='<div class="muted small" style="margin:6px 0 10px">'+esc(ML('الفترة','Period','Период'))+': <span class="ltr">'+esc(fd(u.cmp.from))+' → '+esc(fd(u.cmp.to))+'</span></div>';
-  var R=[[ML('إجمالي الحالات','Total cases','Всего обращений'),function(c){ return c.cases; }],
-    [ML('مرضى مختلفين','Different patients','Разных пациентов'),function(c){ return c.patients; }],
-    [ML('متوسط الحالات / يوم شغل','Cases per working day','Обращений в рабочий день'),function(c){ return c.workDays?Math.round(c.cases/c.workDays*10)/10:0; }],
-    [ML('إجازات مرضية (أيام)','Sick leaves (days)','Больничные (дни)'),function(c){ return c.sick+' ('+c.sickDays+')'; }],
-    [ML('تحويل مستشفى','Hospital referrals','Направления в больницу'),function(c){ return c.referrals; }],
-    [ML('إسعاف','Ambulance','Скорая'),function(c){ return c.ambulance; }],
-    [ML('تحاليل مخدرات (إيجابي)','Drug tests (positive)','Тесты на наркотики (положит.)'),function(c){ return c.drugTests+' ('+c.positive+')'; }],
-    [ML('علامات حيوية غير طبيعية','Abnormal vital signs','Отклонения показателей'),function(c){ return c.abnormal; }],
-    [ML('الالتزام بالسجلات اليومية','Daily log compliance','Ведение ежедневных журналов'),function(c){ return '<b style="color:'+(c.logsPct>=80?'var(--green,#0f766e)':(c.logsPct>=50?'#b45309':'#c0362c'))+'">'+c.logsPct+'%</b>'; },1],
-    [ML('الجرد الأسبوعي المعتمد','Weekly counts approved','Утверждённые инвентаризации'),function(c){ return c.countsFinal+' / '+c.counts; }],
-    [ML('أكتر تشخيص','Top diagnosis','Частый диагноз'),function(c){ return c.diagnoses&&c.diagnoses[0]?esc(c.diagnoses[0][0])+' ('+c.diagnoses[0][1]+')':'—'; },1]];
-  h+='<div class="tbl-wrap" style="overflow-x:auto"><table class="tbl"><thead><tr><th></th>'+C.map(function(c){ return '<th>'+esc(c.name)+(c.client?'<div class="muted small">'+esc(c.client)+'</div>':'')+'</th>'; }).join('')+'</tr></thead><tbody>'+
-    R.map(function(r){ return '<tr><td><b>'+esc(r[0])+'</b></td>'+C.map(function(c){ var v=r[1](c); return '<td>'+(r[2]?v:esc(String(v)))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>';
+  if(!u.cmp&&!u.cmpBusy&&!u.cmpErr) hqCmpLoad(u);
+  var P=[['m',ML('الشهر ده','This month','Этот месяц')],['last',ML('الشهر اللي فات','Last month','Прошлый месяц')],['q',ML('آخر 3 شهور','Last 3 months','3 месяца')],['y',ML('السنة دي','This year','Этот год')],['c',ML('فترة مخصصة','Custom','Свой период')]];
+  var h='<div class="card hq-cmp" style="margin-top:16px"><div class="bd"><div class="hq-ch"><div><h3 style="margin:0">'+esc(ML('📊 مقارنة أداء العيادات','📊 Clinic performance comparison','📊 Сравнение работы клиник'))+'</h3>';
+  if(u.cmp) h+='<div class="muted small" style="margin-top:3px">'+esc(ML('الفترة','Period','Период'))+': <b class="ltr">'+esc(fd(u.cmp.from))+' → '+esc(fd(u.cmp.to))+'</b>'+(u.cmp.clinics[0]&&u.cmp.clinics[0].prev?' · '+esc(ML('مقارنة بـ','vs','против'))+' <span class="ltr">'+esc(fd(u.cmp.clinics[0].prev.from))+' → '+esc(fd(u.cmp.clinics[0].prev.to))+'</span>':'')+'</div>';
+  h+='</div><div class="row no-print" style="gap:6px;flex-wrap:wrap;align-items:center">'+P.map(function(p){ return '<button class="chip'+((u.per||'m')===p[0]?' on':'')+'" data-act="hq-per" data-v="'+p[0]+'">'+esc(p[1])+'</button>'; }).join('')+
+    ((u.per||'m')==='c'?'<input type="date" id="hq_cf" value="'+esc(u.cf||'')+'"><input type="date" id="hq_ct" value="'+esc(u.ct||'')+'"><button class="btn sm" data-act="hq-cmp-go">'+esc(ML('عرض','Show','Показать'))+'</button>':'')+
+    '<button class="btn sm" data-act="hq-cmp-reload" title="'+esc(ML('تحديث','Refresh','Обновить'))+'">⟳</button><button class="btn sm" data-act="hq-cmp-print">🖨 '+esc(ML('طباعة / PDF','Print / PDF','Печать / PDF'))+'</button></div></div>';
+  if(u.cmpErr) return h+'<div class="alert r" style="margin-top:10px">'+esc(u.cmpErr)+' <button class="btn sm" data-act="hq-cmp-reload">'+esc(ML('جرّب تاني','Try again','Повторить'))+'</button></div></div></div>';
+  if(!u.cmp||u.cmpBusy) return h+'<div class="empty">'+esc(ML('بيجمع الأرقام من العيادات…','Collecting numbers from the clinics…','Собираем данные клиник…'))+'</div></div></div>';
+  var C=u.cmp.clinics.filter(function(c){ return !c.error; }), E=u.cmp.clinics.filter(function(c){ return c.error; });
+  if(E.length) h+='<div class="alert a" style="margin-top:8px">'+E.map(function(c){ return esc(c.name)+': '+esc(c.error); }).join('<br>')+'</div>';
+  if(!C.length) return h+'</div></div>';
+  // headline cards: one per clinic
+  h+='<div class="hq-heads">'+C.map(function(c,ci){ var col=HQ_COL[ci%HQ_COL.length];
+    return '<div class="hq-head" style="border-top-color:'+col+'"><div class="hq-hn"><i style="background:'+col+'"></i>'+esc(c.name)+(c.client?'<span class="muted small"> · '+esc(c.client)+'</span>':'')+'</div>'+
+      '<div class="hq-hk"><div><b>'+hqN(c.cases)+'</b><span>'+esc(ML('حالة','cases','обращ.'))+'</span>'+hqDelta(c.cases,c.prev&&c.prev.cases,null)+'</div><div><b>'+hqN(c.patients)+'</b><span>'+esc(ML('مريض','patients','пациентов'))+'</span></div><div><b>'+hqN(c.workDays?c.cases/c.workDays:0,1)+'</b><span>'+esc(ML('حالة / يوم','per day','в день'))+'</span></div></div></div>'; }).join('')+'</div>';
+  h+=hqChart(C)+hqInsights(C);
+  // detailed scorecard
+  var rate=function(a,c){ return c.cases?'<small class="muted">'+hqPct(a,c.cases)+'% '+esc(ML('من الحالات','of cases','от обращ.'))+'</small>':''; };
+  var S2=[
+    [ML('النشاط','Activity','Активность'),[
+      [ML('إجمالي الحالات','Total cases','Всего обращений'),function(c){ return c.cases; },function(c){ return hqDelta(c.cases,c.prev&&c.prev.cases,null); }],
+      [ML('مرضى مختلفين','Unique patients','Уникальных пациентов'),function(c){ return c.patients; },function(c){ return hqDelta(c.patients,c.prev&&c.prev.patients,null); }],
+      [ML('مرضى رجعوا أكتر من مرة','Repeat patients','Повторные пациенты'),function(c){ return c.repeat; }],
+      [ML('أيام شغل فيها حالات','Days with cases','Дней с обращениями'),function(c){ return c.workDays; },function(c){ return '<small class="muted ltr">/ '+c.days+'</small>'; }],
+      [ML('متوسط الحالات في اليوم','Avg cases per working day','В среднем в рабочий день'),function(c){ return c.workDays?c.cases/c.workDays:0; },null,1],
+      [ML('متوسط مدة الحالة (دقيقة)','Avg visit time (min)','Средняя длительность (мин)'),function(c){ return c.avgMin; }]]],
+    [ML('تأثير على الشغل','Work impact','Влияние на работу'),[
+      [ML('رجع الشغل','Back to work','Вернулись к работе'),function(c){ return c.backToWork; },function(c){ return rate(c.backToWork,c); }],
+      [ML('إجازات مرضية','Sick leaves','Больничные'),function(c){ return c.sick; },function(c){ return hqDelta(c.sick,c.prev&&c.prev.sick,false); }],
+      [ML('أيام الإجازات المرضية','Sick-leave days','Дней больничного'),function(c){ return c.sickDays; },function(c){ return hqDelta(c.sickDays,c.prev&&c.prev.sickDays,false); }],
+      [ML('تحويل مستشفى','Hospital referrals','Направления в больницу'),function(c){ return c.referrals; },function(c){ return rate(c.referrals,c)+' '+hqDelta(c.referrals,c.prev&&c.prev.referrals,false); }],
+      [ML('إسعاف','Ambulance','Скорая'),function(c){ return c.ambulance; },function(c){ return hqDelta(c.ambulance,c.prev&&c.prev.ambulance,false); }],
+      [ML('إصابات عمل','Work injuries','Производственные травмы'),function(c){ return c.injuries; },function(c){ return c.injLTI?'<small class="muted">'+c.injLTI+' '+esc(ML('بأيام ضايعة','lost-time','с потерей врем.'))+'</small>':''; }]]],
+    [ML('الفحص والسلامة','Screening and safety','Скрининг и безопасность'),[
+      [ML('تحاليل مخدرات','Drug tests','Тесты на наркотики'),function(c){ return c.drugTests; },function(c){ return hqDelta(c.drugTests,c.prev&&c.prev.drugTests,true); }],
+      [ML('نسبة الإيجابي','Positive rate','Доля положительных'),function(c){ return c.drugTests?hqPct(c.positive,c.drugTests)+'%':'—'; },function(c){ return c.positive?'<small class="muted">'+c.positive+' '+esc(ML('إيجابي','positive','положит.'))+'</small>':''; },'raw'],
+      [ML('سحوبات عشوائية','Random draws','Случайные выборки'),function(c){ return c.draws; }],
+      [ML('علامات حيوية غير طبيعية','Abnormal vital signs','Отклонения показателей'),function(c){ return c.abnormal; },function(c){ return rate(c.abnormal,c); }]]],
+    [ML('الجودة والالتزام','Quality and compliance','Качество и дисциплина'),[
+      [ML('الالتزام بالسجلات اليومية','Daily log compliance','Ведение ежедневных журналов'),function(c){ return '<span class="hq-pill '+(c.logsPct>=80?'g':(c.logsPct>=50?'a':'r'))+'">'+c.logsPct+'%</span>'; },function(c){ return hqDelta(c.logsPct,c.prev&&c.prev.logsPct,true); },'raw'],
+      [ML('الجرد الأسبوعي المعتمد','Weekly counts approved','Утверждённые инвентаризации'),function(c){ return '<span class="ltr">'+c.countsFinal+' / '+c.counts+'</span>'; },null,'raw'],
+      [ML('جلسات تدريب','Training sessions','Тренинги'),function(c){ return c.trainings; }],
+      [ML('امتحانات اتحلّت (نسبة النجاح)','Exams taken (pass rate)','Тесты (успешно)'),function(c){ return c.exams+(c.examPass!==null&&c.examPass!==undefined?' ('+c.examPass+'%)':''); },null,'raw'],
+      [ML('فريق العيادة','Clinic team','Персонал'),function(c){ return c.staff; }]]],
+    [ML('المخزون','Stock','Склад'),[
+      [ML('أصناف نفدت دلوقتي','Out of stock now','Нет в наличии'),function(c){ return c.stockOut===undefined?'—':'<span class="hq-pill '+(c.stockOut?'r':'g')+'">'+c.stockOut+'</span>'; },function(c){ return c.items?'<small class="muted ltr">/ '+c.items+'</small>':''; },'raw'],
+      [ML('صلاحية بتخلص خلال 30 يوم','Expiring within 30 days','Истекают за 30 дней'),function(c){ return c.expiring; }],
+      [ML('وحدات اتصرفت في الفترة','Units dispensed','Выдано единиц'),function(c){ return c.dispensed; }]]]];
+  var cols=C.length, th='<tr><th></th>'+C.map(function(c,ci){ return '<th><i class="hq-dot" style="background:'+HQ_COL[ci%HQ_COL.length]+'"></i>'+esc(c.name)+'</th>'; }).join('')+'</tr>';
+  h+='<div class="hq-box"><div class="tbl-wrap" style="overflow-x:auto"><table class="hq-sc"><thead>'+th+'</thead><tbody>'+S2.map(function(sec){
+    return '<tr class="hq-sec-r"><td colspan="'+(cols+1)+'">'+esc(sec[0])+'</td></tr>'+sec[1].map(function(r){
+      var vals=C.map(function(c){ return r[1](c); }), nums=vals.map(function(v){ return typeof v==='number'?v:null; }), mx=Math.max.apply(null,nums.filter(function(v){ return v!==null; }).concat([0]));
+      return '<tr><td class="hq-ml">'+esc(r[0])+'</td>'+C.map(function(c,ci){ var v=vals[ci], disp=r[3]==='raw'?v:hqN(v,r[3]===1);
+        var bar=(nums[ci]!==null&&nums[ci]>0&&mx>0&&cols>1)?'<div class="hq-bar"><i style="width:'+Math.max(2,Math.round(nums[ci]/mx*100))+'%;background:'+HQ_COL[ci%HQ_COL.length]+'"></i></div>':'';
+        return '<td><div class="hq-v"><b>'+disp+'</b>'+(r[2]?' '+r[2](c):'')+'</div>'+bar+'</td>'; }).join('')+'</tr>'; }).join(''); }).join('')+'</tbody></table></div></div>';
+  // what people come for
+  h+='<div class="hq-tops">'+C.map(function(c,ci){ var col=HQ_COL[ci%HQ_COL.length], sy=(c.systems||[]).slice(0,6), mx=sy.length?sy[0][1]:1, dx=(c.diagnoses||[]).slice(0,5);
+    return '<div class="hq-box"><div class="hq-bh"><i class="hq-dot" style="background:'+col+'"></i><b>'+esc(c.name)+'</b><span class="muted small">'+esc(ML('أكتر الأقسام والتشخيصات','Top body systems and diagnoses','Частые системы и диагнозы'))+'</span></div>'+
+      (sy.length?sy.map(function(s){ return '<div class="hq-tb"><span>'+esc(s[0])+'</span><div class="hq-bar"><i style="width:'+Math.round(s[1]/mx*100)+'%;background:'+col+'"></i></div><b>'+s[1]+'</b><small class="muted">'+hqPct(s[1],c.cases)+'%</small></div>'; }).join(''):'<div class="muted small">—</div>')+
+      (dx.length?'<div class="hq-dx">'+dx.map(function(d){ return '<span>'+esc(d[0])+' <b>'+d[1]+'</b></span>'; }).join('')+'</div>':'')+'</div>'; }).join('')+'</div>';
+  h+='<div class="muted small" style="margin-top:8px">'+esc(ML('▲▼ مقارنة بالفترة اللي قبلها بنفس الطول. الأخضر تحسّن والأحمر محتاج متابعة. المخزون والفريق بالأرقام الحالية.','▲▼ vs the previous period of the same length. Green is better, red needs attention. Stock and team show current numbers.','▲▼ к предыдущему периоду той же длины. Зелёный — лучше, красный — внимание. Склад и персонал — текущие значения.'))+'</div>';
   return h+'</div></div>';
 }
 function hqMailHtml(u){
@@ -5741,7 +5816,9 @@ function hqMailHtml(u){
     '</div></div>';
   return h+'</div>';
 }
-ACTIONS['hq-per']=function(el){ var u=S.ui.hq; u.per=el.dataset.v; u.cmp=null; render(); };
+ACTIONS['hq-per']=function(el){ var u=S.ui.hq; u.per=el.dataset.v; u.cmpErr=null; if(u.per==='c'){ if(!u.cf){ var r=hqRange('m'); u.cf=r[0]; u.ct=r[1]; } if(!u.cmp) return render(); render(); return; } u.cmp=null; render(); };
+ACTIONS['hq-cmp-go']=function(){ var u=S.ui.hq, f=($('#hq_cf')||{}).value, t=($('#hq_ct')||{}).value; if(!f||!t||f>t){ toast(ML('اختار فترة صحيحة','Choose a valid period','Выберите корректный период'),true); return; } u.cf=f; u.ct=t; u.per='c'; u.cmp=null; u.cmpErr=null; render(); };
+ACTIONS['hq-cmp-reload']=function(){ var u=S.ui.hq; u.cmp=null; u.cmpErr=null; render(); };
 ACTIONS['hq-cmp-print']=function(){ document.body.classList.add('hqpc'); setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('hqpc'); },500); },50); };
 ACTIONS['hq-daily']=function(el){ call('api_hqDailyToggle',!!el.checked).then(function(r){ S.ui.hq.cmp.daily=r.daily; toast(r.daily?ML('الملخص اليومي اتفعّل ✅','Morning summary on ✅','Сводка включена ✅'):ML('الملخص اليومي اتوقف','Morning summary off','Сводка выключена')); }).catch(function(e){ toast(errMsg(e),true); }); };
 ACTIONS['hq-daily-now']=function(){ toast(ML('بيبعت…','Sending…','Отправка…')); call('api_hqSendDaily').then(function(r){ toast(r.msg); }).catch(function(e){ toast(errMsg(e),true); }); };
