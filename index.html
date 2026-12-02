@@ -1205,6 +1205,28 @@ html[dir=ltr] .hq-go{direction:ltr}
 
 .wk-signs{display:grid;grid-template-columns:1fr 1fr;gap:26px 48px;margin-top:30px;break-inside:avoid;page-break-inside:avoid;font-size:13px}.wk-sb{min-height:96px}.wk-signs .wk-role{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0f766e;border-bottom:1.5px solid #0f766e;padding-bottom:4px;margin-bottom:8px}.wk-signs .wk-nm{font-weight:600;font-size:13.5px;min-height:18px}.wk-signs .wk-pos{color:#5b6b68;font-size:11.5px;min-height:15px}.wk-signs .wk-sl{display:flex;align-items:flex-end;gap:6px;margin-top:26px;font-size:11px;color:#5b6b68}.wk-signs .wk-sl i{flex:1;border-bottom:1px solid #333;height:1px}.wk-signs .wk-sl i.d{flex:.55}@media print{.wk-signs .wk-role{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{ .wk-sheet table.t{font-size:11px} .wk-sheet .t td,.wk-sheet .t th{padding:4px 5px} }
+
+.hq-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.hq-heads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.hq-head{border:1px solid var(--line);border-top:4px solid;border-radius:12px;padding:12px 14px;background:var(--card,#fff)}
+.hq-hn{font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:8px}.hq-hn i,.hq-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.hq-hk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hq-hk div{display:flex;flex-direction:column;gap:1px}.hq-hk b{font-size:22px;line-height:1.1}.hq-hk span{font-size:11.5px;color:var(--muted,#667085)}
+.hqd{font-size:11px;font-weight:700;white-space:nowrap}.hqd.up{color:#0f766e}.hqd.dn{color:#c0362c}.hqd.eq{color:#667085}
+.hq-box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;background:var(--card,#fff)}
+.hq-bh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.hq-svg{width:100%;height:auto;max-height:260px;display:block;color:var(--text,#1f2937)}
+.hq-leg{display:inline-flex;align-items:center;gap:5px;font-size:12px;margin-inline-start:10px}.hq-leg i{width:16px;height:4px;border-radius:2px;display:inline-block}
+.hq-ins{margin:0;padding-inline-start:18px;display:grid;gap:5px;font-size:13.5px}
+.hq-sc{width:100%;border-collapse:collapse;font-size:13px}.hq-sc th{text-align:center;font-weight:700;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}.hq-sc th:first-child{text-align:start}
+.hq-sc td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.hq-sc td:not(:first-child){text-align:center;min-width:150px}
+.hq-sc .hq-sec-r td{background:var(--soft,#f1f5f4);font-weight:700;font-size:12px;letter-spacing:.3px;color:#0f3d38;text-align:start!important;padding:6px 8px}
+.hq-ml{color:var(--muted,#475467)}.hq-v{display:flex;gap:6px;justify-content:center;align-items:baseline;flex-wrap:wrap}.hq-v b{font-size:14.5px}
+.hq-bar{height:5px;background:var(--line,#eaecf0);border-radius:3px;margin-top:4px;overflow:hidden}.hq-bar i{display:block;height:100%;border-radius:3px}
+.hq-pill{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:700}.hq-pill.g{background:#e6f4ef;color:#0f766e}.hq-pill.a{background:#fef3e2;color:#b45309}.hq-pill.r{background:#fdecea;color:#c0362c}
+.hq-tops{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.hq-tb{display:grid;grid-template-columns:minmax(90px,1.2fr) 2fr 34px 40px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.hq-tb .hq-bar{margin:0;height:8px}.hq-tb b{text-align:end}
+.hq-dx{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.hq-dx span{background:var(--soft,#f1f5f4);border-radius:10px;padding:2px 8px;font-size:12px}
+@media print{body.hqpc .hq-box,body.hqpc .hq-head{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.hqpc .hq-svg{max-height:190px}}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -5893,6 +5915,8 @@ function wkJob(p){ var f=D.pById[p.id]||{}; return String(p.job||f.job||'').trim
 function wkNurses(){ return (S.data.staff||[]).filter(function(x){ return x.status!=='Inactive'&&/تمريض|ممرض|nurse/i.test(String(x.job||'')); }).map(function(x){ return x.name; }); }
 // Who signs the weekly sheet. NEPT has its fixed names; other clinics get blank lines until they're set (setting "wkSign" as JSON overrides).
 function wkTitle(t){ return String(t||'').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z])/g,function(m,a,c){ return a+c.toUpperCase(); }); }
+// Department shown on the weekly sheet: NEPT writes its site for everyone (setting "wkDept" overrides); other clinics show each person's department.
+function wkDeptOf(p){ var o=setg('wkDept'); if(o) return o; return (typeof CID==='undefined'||CID==='home')?'Construction Site 2':(p.dept||''); }
 function wkSigners(nurse){
   var c=null; try{ c=JSON.parse(setg('wkSign')||'null'); }catch(e){}
   if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',docT:'Clinic Physician',adv:'Dr. Almaz Shaimardanov',advT:'Nept Medical Advisor',hse:'Nept Security Department',hseT:''}:{};
@@ -5903,7 +5927,7 @@ function wkEdit(d,redo){
   var meta=d.meta||{}, pp=d.people.map(function(p){ return {id:p.id,name:p.name,empId:p.empId,dept:p.dept,job:wkJob(p),res:p.res||'',sub:p.sub||'',tin:p.tin||'',tout:p.tout||'',vit:p.vit||''}; }), subs=D.list('substance');
   var start=meta.start||(pp[0]&&pp[0].tin)||wkNowQ(), nurses=wkNurses(), nurse=meta.nurse!==undefined?meta.nurse:((S.duty&&nurses.indexOf(S.duty.name)>=0)?S.duty.name:(nurses[0]||''));
   if(!pp.every(function(p){ return p.tin; })) wkTimes(pp,start);
-  function row(p,i){ return '<tr data-i="'+i+'"><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin)+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(p.job)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(p.dept)+'</td>'+
+  function row(p,i){ return '<tr data-i="'+i+'"><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin)+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(p.job)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(wkDeptOf(p))+'</td>'+
     '<td><input class="wk-v" value="'+esc(p.vit)+'" placeholder="Normal" style="width:110px"></td>'+
     '<td><select class="wk-r"><option value="">—</option><option value="Negative" '+(p.res==='Negative'?'selected':'')+'>سلبي</option><option value="Positive" '+(p.res==='Positive'?'selected':'')+'>إيجابي</option></select></td>'+
     '<td><select class="wk-s" '+(p.res==='Positive'?'':'disabled')+'><option value="">—</option>'+subs.map(function(s){ return '<option '+(s===p.sub?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></td><td class="ltr">'+esc(p.tout)+'</td></tr>'; }
@@ -5940,7 +5964,7 @@ function wkPrint(id){
   openModal({title:'كشف التحليل العشوائي الأسبوعي',size:'wide',body:'<div class="ps draw-sheet wk-sheet">'+printHead('كشف تحليل المخدرات العشوائي الأسبوعي')+
     '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span>رقم السحب: <b class="ltr">'+esc(d.id)+'</b></span><span>تاريخ السحب والتحليل: <b>'+fd(d.date)+'</b></span><span>عدد العينات: <b>'+pp.length+'</b></span></div>'+
     '<table class="t"><tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة</th><th>وقت الخروج</th><th>توقيع العامل</th></tr>'+
-    pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin||'')+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(wkJob(p))+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(p.dept)+'</td><td'+(p.vit?'':' class="sig"')+'>'+esc(p.vit||'')+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="ltr">'+esc(p.tout||'')+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
+    pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin||'')+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(wkJob(p))+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(wkDeptOf(p))+'</td><td'+(p.vit?'':' class="sig"')+'>'+esc(p.vit||'')+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="ltr">'+esc(p.tout||'')+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
     '<div class="wk-signs notr" dir="ltr">'+wkSigners(meta.nurse).map(function(x){ return '<div class="wk-sb"><div class="wk-role">'+esc(x[0])+'</div><div class="wk-nm">'+esc(x[1]||'')+'</div><div class="wk-pos">'+esc(x[2]||'')+'</div><div class="wk-sl"><span>Signature</span><i></i><span>Date</span><i class="d"></i></div></div>'; }).join('')+'</div></div>',
     footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button>'+(canWrite()?'<button class="btn" data-act="wk-edit2" data-id="'+esc(d.id)+'">✏️ تعديل النتايج</button>':'')+'<button class="btn" data-act="mclose">إغلاق</button>',
     actions:{'wk-edit2':function(){ closeModal(); ACTIONS['wk-open']({dataset:{id:d.id}}); }}});
