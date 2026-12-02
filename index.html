@@ -5915,6 +5915,7 @@ function drawTestsPool(o){
     if(o.res==='Positive'&&!e.pos) return;
     if(o.res==='Negative'&&e.pos) return;
     if(o.type&&p.type!==o.type) return;
+    if(!o.type&&p.type==='Visitor') return;   // visitors are not part of the workforce sample unless picked on purpose
     if(o.dept&&String(p.dept||'').trim()!==o.dept) return;
     var shown=(o.res==='Positive')?S.data.drugTests.filter(function(t){ return t.patientId===pid&&t.result==='Positive'&&(!from||t.date>=from)&&t.date<=to; }).sort(function(a,b){ return a.date<b.date?1:-1; })[0]:e.last;
     out.push({id:p.id,name:p.name,empId:p.empId||'',dept:p.dept||p.job||'',t:shown.date,r:shown.result,s:shown.substance||'',n:e.n,pos:e.pos,last:e.last.date});
