@@ -1203,7 +1203,7 @@ body.hqp #clientBrand{display:none}
 html[dir=ltr] .hq-go{direction:ltr}
 @media print{ .dialog:has(.ps) .dh{display:none!important} }
 
-.wk-signs{width:100%;border-collapse:collapse;margin-top:26px;font-size:13px}.wk-signs th{text-align:left;font-weight:700;padding:10px 6px;white-space:nowrap;width:1%}.wk-signs td{padding:10px 6px;border-bottom:1px solid #999}.wk-signs td.wk-sn{width:45%}.wk-signs td.wk-sg{width:30%}
+.wk-signs{display:grid;grid-template-columns:1fr 1fr;gap:26px 48px;margin-top:30px;break-inside:avoid;page-break-inside:avoid;font-size:13px}.wk-sb{min-height:96px}.wk-signs .wk-role{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0f766e;border-bottom:1.5px solid #0f766e;padding-bottom:4px;margin-bottom:8px}.wk-signs .wk-nm{font-weight:600;font-size:13.5px;min-height:18px}.wk-signs .wk-pos{color:#5b6b68;font-size:11.5px;min-height:15px}.wk-signs .wk-sl{display:flex;align-items:flex-end;gap:6px;margin-top:26px;font-size:11px;color:#5b6b68}.wk-signs .wk-sl i{flex:1;border-bottom:1px solid #333;height:1px}.wk-signs .wk-sl i.d{flex:.55}@media print{.wk-signs .wk-role{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{ .wk-sheet table.t{font-size:11px} .wk-sheet .t td,.wk-sheet .t th{padding:4px 5px} }
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
@@ -5892,10 +5892,12 @@ function wkMeta(d){ try{ return JSON.parse(d.meta||'{}')||{}; }catch(e){ return 
 function wkJob(p){ var f=D.pById[p.id]||{}; return String(p.job||f.job||'').trim()||'WORKER'; }
 function wkNurses(){ return (S.data.staff||[]).filter(function(x){ return x.status!=='Inactive'&&/تمريض|ممرض|nurse/i.test(String(x.job||'')); }).map(function(x){ return x.name; }); }
 // Who signs the weekly sheet. NEPT has its fixed names; other clinics get blank lines until they're set (setting "wkSign" as JSON overrides).
+function wkTitle(t){ return String(t||'').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z])/g,function(m,a,c){ return a+c.toUpperCase(); }); }
 function wkSigners(nurse){
   var c=null; try{ c=JSON.parse(setg('wkSign')||'null'); }catch(e){}
-  if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',adv:'Nept Medical Advisor — Dr. ALMAZ SHAIMARDANOV',hse:'NEPT HSE Department — Mr. ILDAR SHANIPOV'}:{doc:'',adv:'',hse:''};
-  return [['Supervising Physician',c.doc],['Nurse in Charge',nurse?'Mr. '+nurse:''],['Reviewed by',c.adv],['Approved by',c.hse]];
+  if(!c) c=(typeof CID==='undefined'||CID==='home')?{doc:'Dr. Hazem Radwan',docT:'Clinic Physician',adv:'Dr. Almaz Shaimardanov',advT:'Nept Medical Advisor',hse:'Mr. Ildar Shanipov',hseT:'Nept HSE Department'}:{};
+  var nm=function(x){ x=String(x||'').trim(); if(!x) return ''; var m=x.match(/^(dr|mr|mrs|ms)\.?\s+/i); return m?(wkTitle(m[1])+'. '+wkTitle(x.slice(m[0].length))):wkTitle(x); };
+  return [['Supervising Physician',nm(c.doc),c.docT||''],['Nurse in Charge',nurse?nm('Mr. '+nurse):'','Clinic Nurse'],['Reviewed by',nm(c.adv),c.advT||''],['Approved by',nm(c.hse),c.hseT||'']];
 }
 function wkEdit(d,redo){
   var meta=d.meta||{}, pp=d.people.map(function(p){ return {id:p.id,name:p.name,empId:p.empId,dept:p.dept,job:wkJob(p),res:p.res||'',sub:p.sub||'',tin:p.tin||'',tout:p.tout||'',vit:p.vit||''}; }), subs=D.list('substance');
@@ -5939,7 +5941,7 @@ function wkPrint(id){
     '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span>رقم السحب: <b class="ltr">'+esc(d.id)+'</b></span><span>تاريخ السحب والتحليل: <b>'+fd(d.date)+'</b></span><span>عدد العينات: <b>'+pp.length+'</b></span></div>'+
     '<table class="t"><tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة</th><th>وقت الخروج</th><th>توقيع العامل</th></tr>'+
     pp.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin||'')+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(wkJob(p))+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(p.dept)+'</td><td'+(p.vit?'':' class="sig"')+'>'+esc(p.vit||'')+'</td><td'+(p.res?'':' class="sig"')+'>'+(p.res?'<b'+(p.res==='Positive'?' style="color:#c0362c"':'')+'>'+lbl(p.res)+'</b>':'')+'</td><td>'+esc(p.sub||(p.res==='Negative'?'—':''))+'</td><td class="ltr">'+esc(p.tout||'')+'</td><td class="sig"></td></tr>'; }).join('')+'</table>'+
-    '<table class="wk-signs notr" dir="ltr">'+wkSigners(meta.nurse).map(function(x){ return '<tr><th>'+esc(x[0])+':</th><td class="wk-sn">'+esc(x[1]||'')+'</td><th>Signature:</th><td class="wk-sg"></td></tr>'; }).join('')+'</table></div>',
+    '<div class="wk-signs notr" dir="ltr">'+wkSigners(meta.nurse).map(function(x){ return '<div class="wk-sb"><div class="wk-role">'+esc(x[0])+'</div><div class="wk-nm">'+esc(x[1]||'')+'</div><div class="wk-pos">'+esc(x[2]||'')+'</div><div class="wk-sl"><span>Signature</span><i></i><span>Date</span><i class="d"></i></div></div>'; }).join('')+'</div></div>',
     footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button>'+(canWrite()?'<button class="btn" data-act="wk-edit2" data-id="'+esc(d.id)+'">✏️ تعديل النتايج</button>':'')+'<button class="btn" data-act="mclose">إغلاق</button>',
     actions:{'wk-edit2':function(){ closeModal(); ACTIONS['wk-open']({dataset:{id:d.id}}); }}});
 }
