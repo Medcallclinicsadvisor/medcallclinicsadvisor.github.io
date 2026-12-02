@@ -1257,6 +1257,16 @@ html[dir=ltr] .hq-go{direction:ltr}
   *{scrollbar-width:none!important}
   *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 }
+
+/* sheets: header row never floats (v72) — scrolling or printing from the bottom can't move it over the rows */
+.dialog .ps table.t th,.dialog .draw-sheet table.t th{position:static}
+#printArea{display:none}
+@media print{
+  table th,table td,.rs .nm,.lg-dev{position:static!important}
+  .dialog .dh{position:static!important}
+  body.printing-clean>*:not(#printArea){display:none!important}
+  body.printing-clean #printArea{display:block!important;width:100%}
+}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -1398,7 +1408,9 @@ function toast(msg,err){ var t=document.createElement('div'); t.className='toast
 function load(silent){
   if(!SESS&&lsGet('clinic_codeOnly')){ loginScreen(); return Promise.resolve(); }
   if(!silent&&!S.data){ var c=lsGet('clinic_boot'); if(c&&c.user&&c.patients){ try{ S.fromCache=true; applyData(c,false); $('#syncBox').textContent='بيحدّث البيانات…'; }catch(e){ S.data=null; } } }
+  var cid0=CID;
   return call('api_bootstrap',bootKnown()).then(function(d){
+    if(CID!==cid0) return;
     if(d.partial){ if(!S.data) return load(silent); var mg={}; for(var k0 in S.data) mg[k0]=S.data[k0]; for(var k1 in d) if(k1!=='partial') mg[k1]=d[k1]; d=mg; }
     if(d.switchClinic&&d.switchClinic!==CID&&!S.swDone){ S.swDone=1; CID=d.switchClinic; try{ localStorage.setItem('clinic_cid',JSON.stringify(CID)); }catch(e){} S.duty=dutyLoad(); STPH=lsGet('clinic_staff_photos')||{}; return load(silent); }
     if(d.needAccess){ lsSet('clinic_boot',null); accessScreen(d); return; }
@@ -1475,7 +1487,7 @@ function logosHtml(){
   return authThemeHtml()+'<h3 style="margin:0 0 10px">الشعارات</h3>'+slot('logoMain','شعار الشركة (MEDCALL)','بيظهر فوق في القايمة، وفي شاشة الدخول، وفي أول كل ورقة بتتطبع.')+slot('logoClient','شعار الشركة المتعاقدة','بيظهر تحت شعار الشركة. لو العقد اتغير لشركة تانية، غيّره من هنا بس.')+'<div class="muted small">أي صورة PNG أو JPG. الأحسن تكون بخلفية شفافة أو بيضا. السيستم بيصغّرها لوحده.</div>';
 }
 // Signing out removes every clinic's copy of the data from this device.
-function wipeLocalData(){ try{ Object.keys(localStorage).forEach(function(k){ if(/^clinic_(boot|arch)/.test(k)) localStorage.removeItem(k); }); }catch(e){} }
+function wipeLocalData(all){ try{ Object.keys(localStorage).forEach(function(k){ if(/^clinic_(boot|arch)/.test(k)||(all&&/^clinic_(draft|duty|staff_photos)/.test(k))) localStorage.removeItem(k); }); }catch(e){} if(all){ S.form=null; S.archive=null; S._archP=null; if(S._archT){ clearTimeout(S._archT); S._archT=0; } S.logX={}; S.rsLoaded={}; S.lastSaved=null; S.ui={}; try{ STPH={}; }catch(e){} } }
 function authLost(){ if(S.authLost) return; S.authLost=true; SESS=null; lsSet('clinic_sess',null); wipeLocalData(); S.data=null; S.mode=null; setTimeout(function(){ loginScreen(); },30); }
 function devLabel(){ var u=navigator.userAgent||''; var os=/Android/.test(u)?'Android':(/iPhone|iPad/.test(u)?'iPhone':(/Windows/.test(u)?'Windows':(/Mac/.test(u)?'Mac':'Linux'))); var br=/Edg\//.test(u)?'Edge':(/Chrome\//.test(u)?'Chrome':(/Safari\//.test(u)?'Safari':(/Firefox\//.test(u)?'Firefox':''))); return (br+' · '+os).replace(/^ · /,''); }
 /* ---------- Install as an app (the page at APP_HOME wraps the system and owns the install prompt) ---------- */
@@ -1593,7 +1605,7 @@ function loginScreen(){
 function logout(){
   // After logging out, this device always asks for the email code, even if the browser is signed in to the owner's Google account.
   lsSet('clinic_codeOnly',1);
-  var t=SESS&&SESS.t; var fin=function(){ SESS=null; lsSet('clinic_sess',null); wipeLocalData(); dutyClear(); S.data=null; S.mode=null; lsSet('clinic_mode',null); loginScreen(); };
+  var t=SESS&&SESS.t; var fin=function(){ SESS=null; lsSet('clinic_sess',null); wipeLocalData(true); dutyClear(); S.data=null; S.mode=null; lsSet('clinic_mode',null); loginScreen(); };
   if(!t){ fin(); return; } call('api_logout',t).then(fin,fin);
 }
 function accessScreen(d){
@@ -1719,7 +1731,7 @@ function loadArchive(){
   if(S.archive) return Promise.resolve(S.archive);
   if(S._archP) return S._archP;
   var AK='clinic_arch@'+CID, ac=null; try{ ac=JSON.parse(localStorage.getItem(AK)||'null'); }catch(e){}
-  var cid0=CID, fresh=call('api_archive',ac&&ac.key||'').then(function(a){ if(CID!==cid0) return a; if(a.same&&ac){ a=ac; } else { try{ localStorage.setItem(AK,JSON.stringify(a)); }catch(e){ try{ localStorage.removeItem(AK); }catch(x){} } if(ac&&S.archive===ac){ S.archive=a; try{ render(); }catch(x){} } } S.archive=a; S._archP=null; return a; });
+  var cid0=CID, fresh=call('api_archive',ac&&ac.key||'').then(function(a){ if(CID!==cid0||!S.data) return a; if(a.same&&ac){ a=ac; } else { try{ localStorage.setItem(AK,JSON.stringify(a)); }catch(e){ try{ localStorage.removeItem(AK); }catch(x){} } if(ac&&S.archive===ac){ S.archive=a; try{ render(); }catch(x){} } } S.archive=a; S._archP=null; return a; });
   // A copy already on this device is shown straight away; the check above replaces it only if the archive changed.
   if(ac&&ac.archive){ S.archive=ac; fresh.catch(function(){}); return Promise.resolve(ac); }
   S._archP=fresh.catch(function(e){ S._archP=null; S._archFail=true; toast(errMsg(e),true); return new Promise(function(){}); });
@@ -2173,7 +2185,7 @@ PAGES.dashboard=function(){
 };
 AFTER.dashboard=function(){
   animateIn();
-  if(!S.archive&&!S._archT){ S._archT=setTimeout(function(){ S._archT=0; loadArchive().then(function(){ if(S.data&&S.page==='dashboard') render(); }); }, (S.loadedAt&&Date.now()-S.loadedAt<5000)?2500:0); }
+  if(!S.archive&&!S._archT){ S._archT=setTimeout(function(){ S._archT=0; if(!S.data) return; loadArchive().then(function(){ if(S.data&&S.page==='dashboard') render(); }); }, (S.loadedAt&&Date.now()-S.loadedAt<5000)?2500:0); }
 };
 function animateIn(){
   if(S._noAnim){ $$('.grow,.grow-h').forEach(function(el){ el.classList.add('in'); }); return; }
@@ -4618,6 +4630,8 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("🎲 سحب مخصص","🎲 Custom draw","🎲 Выборка с настройками");
   add("أسبوعي","Weekly","Еженедельная");
   add("سحب أسبوعي","Weekly draw","Недельная выборка");
+  add("التحليل ده من السحب الأسبوعي","This result belongs to weekly draw","Этот результат относится к недельной выборке"); add("عدّله من السحب نفسه","change it from the draw itself","измените его в самой выборке");
+  add("الفترة طويلة أوي","The period is too long","Слишком длинный период"); add("اختار فترة أقصر","Choose a shorter period","Выберите период короче");
   add("وقت الدخول","Time in","Время входа");
   add("وقت الخروج","Time out","Время выхода");
   add("المسمى الوظيفي","Job title","Должность");
@@ -5647,7 +5661,9 @@ function clinicSwitch(id){
   if(!id||id===CID) return;
   if(S.page==='visit') try{ saveDraft(); }catch(e){}
   CID=id; try{ localStorage.setItem('clinic_cid',JSON.stringify(id)); }catch(e){}
-  S.data=null; S.fromCache=false; try{ CM={stamp:'',messages:[],tickets:[],handover:[],loaded:false}; }catch(e){} S.duty=dutyLoad(); STPH=lsGet('clinic_staff_photos')||{}; S.form=null; S.archive=null; S.page='dashboard'; S.ui={}; closeModal();
+  S.data=null; S.fromCache=false; try{ CM={stamp:'',messages:[],tickets:[],handover:[],loaded:false}; }catch(e){} S.duty=dutyLoad(); STPH=lsGet('clinic_staff_photos')||{}; S.form=null; S.archive=null; S._archP=null; S._archFail=false; if(S._archT){ clearTimeout(S._archT); S._archT=0; }   // an old-archive request still on its way belongs to the clinic being left
+  S.logX={}; S.rsLoaded={}; S.lastSaved=null;   // older months' logs/roster and the "last case saved" note were fetched for the clinic being left
+  S.page='dashboard'; S.ui={}; closeModal();
   $('#shell').classList.add('hidden'); $('#loading').classList.remove('hidden');
   return load();
 }
@@ -5848,7 +5864,9 @@ function hqMailHtml(u){
   return h+'</div>';
 }
 ACTIONS['hq-per']=function(el){ var u=S.ui.hq; u.per=el.dataset.v; u.cmpErr=null; if(u.per==='c'){ if(!u.cf){ var r=hqRange('m'); u.cf=r[0]; u.ct=r[1]; } if(!u.cmp) return render(); render(); return; } u.cmp=null; render(); };
-ACTIONS['hq-cmp-go']=function(){ var u=S.ui.hq, f=($('#hq_cf')||{}).value, t=($('#hq_ct')||{}).value; if(!f||!t||f>t){ toast(ML('اختار فترة صحيحة','Choose a valid period','Выберите корректный период'),true); return; } u.cf=f; u.ct=t; u.per='c'; u.cmp=null; u.cmpErr=null; render(); };
+ACTIONS['hq-cmp-go']=function(){ var u=S.ui.hq, f=($('#hq_cf')||{}).value, t=($('#hq_ct')||{}).value; if(!f||!t||f>t){ toast(ML('اختار فترة صحيحة','Choose a valid period','Выберите корректный период'),true); return; }
+  if(Math.abs(diffDays(f,t))+1>3700){ toast(ML('الفترة طويلة أوي. اختار فترة أقصر.','The period is too long. Choose a shorter one.','Слишком длинный период. Выберите период короче.'),true); return; }
+  u.cf=f; u.ct=t; u.per='c'; u.cmp=null; u.cmpErr=null; render(); };
 ACTIONS['hq-cmp-reload']=function(){ var u=S.ui.hq; u.cmp=null; u.cmpErr=null; render(); };
 ACTIONS['hq-cmp-print']=function(){ document.body.classList.add('hqpc'); setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('hqpc'); },500); },50); };
 ACTIONS['hq-daily']=function(el){ call('api_hqDailyToggle',!!el.checked).then(function(r){ S.ui.hq.cmp.daily=r.daily; toast(r.daily?ML('الملخص اليومي اتفعّل ✅','Morning summary on ✅','Сводка включена ✅'):ML('الملخص اليومي اتوقف','Morning summary off','Сводка выключена')); }).catch(function(e){ toast(errMsg(e),true); }); };
@@ -5899,7 +5917,7 @@ function drawTestsPool(o){
     if(o.type&&p.type!==o.type) return;
     if(o.dept&&String(p.dept||'').trim()!==o.dept) return;
     var shown=(o.res==='Positive')?S.data.drugTests.filter(function(t){ return t.patientId===pid&&t.result==='Positive'&&(!from||t.date>=from)&&t.date<=to; }).sort(function(a,b){ return a.date<b.date?1:-1; })[0]:e.last;
-    out.push({id:p.id,name:p.name,empId:p.empId||'',dept:p.dept||p.job||'',t:shown.date,r:shown.result,s:shown.substance||'',n:e.n,pos:e.pos});
+    out.push({id:p.id,name:p.name,empId:p.empId||'',dept:p.dept||p.job||'',t:shown.date,r:shown.result,s:shown.substance||'',n:e.n,pos:e.pos,last:e.last.date});
   });
   return out;
 }
@@ -5986,14 +6004,14 @@ function wkCard(){
   var t=today(), ws=wkOf(t), we=addDays(ws,6), cur=wkDraws().filter(function(d){ return d.week===ws; }).sort(function(a,b){ return a.id<b.id?1:-1; });
   var h='<div class="card wk-card"><div class="hd"><h3>🗓 التحليل العشوائي الأسبوعي</h3><span class="muted small">الأسبوع: '+fd(ws)+' ← '+fd(we)+'</span></div><div class="bd">';
   if(cur.length){ h+=cur.map(function(d){ var pp=wkPeople(d), c=wkCounts(pp); return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><b class="ltr">'+esc(d.id)+'</b><span>'+fd(d.date)+'</span><span>'+pp.length+' عينة</span><span>'+wkCountsHtml(pp)+'</span><span class="sp"></span>'+
-      (canWrite()?'<button class="btn sm'+(c['']?' pri':'')+'" data-act="wk-open" data-id="'+esc(d.id)+'">'+(c['']?'✏️ سجّل النتايج':'✏️ تعديل')+'</button>':'')+'<button class="btn sm" data-act="wk-print" data-id="'+esc(d.id)+'">🖨 طباعة</button>'+(canWrite()?'<button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑 مسح</button>':'')+'</div>'; }).join('');
+      (canWrite()?'<button class="btn sm'+(c['']?' pri':'')+'" data-act="wk-open" data-id="'+esc(d.id)+'">'+(c['']?'✏️ سجّل النتايج':'✏️ تعديل')+'</button>':'')+'<button class="btn sm" data-act="wk-print" data-id="'+esc(d.id)+'">🖨 طباعة</button>'+(canWrite()&&S.data.user&&S.data.user.role==='admin'?'<button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑 مسح</button>':'')+'</div>'; }).join('');
     if(canWrite()) h+='<button class="btn sm" data-act="wk-new" style="margin-top:4px">＋ سحب إضافي للأسبوع ده</button>'; }
   else h+='<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span>لسه متسحبتش عينة الأسبوع ده.</span><span class="sp"></span>'+(canWrite()?'<button class="btn pri" data-act="wk-new">🎲 اسحب عينة الأسبوع (10)</button>':'')+'</div>';
   return h+'</div></div>';
 }
 function wkForm(){
   var o={n:10,src:'all',res:'',type:'',dept:'',days:30,needId:true};
-  function pool(){ return o.src==='all'?drawPool({type:o.type,dept:o.dept,days:o.days,needId:o.needId}):drawTestsPool({res:o.res,type:o.type,dept:o.dept,from:addDays(today(),-365),to:today()}).filter(function(p){ return !o.days||p.t<addDays(today(),-o.days); }); }
+  function pool(){ return o.src==='all'?drawPool({type:o.type,dept:o.dept,days:o.days,needId:o.needId}):drawTestsPool({res:o.res,type:o.type,dept:o.dept,from:addDays(today(),-365),to:today()}).filter(function(p){ return (!o.days||(p.last||p.t)<addDays(today(),-o.days))&&(!o.needId||p.empId); }); }
   function sync(){ $$('.wk-res').forEach(function(e){ e.style.display=o.src==='tested'?'':'none'; }); $('#wk_pool').innerHTML='عدد اللي ينفع يتسحب منهم: <b>'+pool().length+'</b>'; }
   function read(){ o.n=n(mval('wk_n')); o.src=mval('wk_src'); o.res=mval('wk_res'); o.type=mval('wk_type'); o.dept=mval('wk_dept'); o.days=n(mval('wk_days')); o.needId=$('#wk_id').checked; sync(); }
   openModal({title:'🎲 سحب عينة الأسبوع',size:'narrow',body:'<div class="grid g2">'+
@@ -6035,13 +6053,16 @@ function wkEdit(d,redo){
   var meta=d.meta||{}, pp=d.people.map(function(p){ return {id:p.id,name:p.name,empId:p.empId,dept:p.dept,job:wkJob(p),res:p.res||'',sub:p.sub||'',tin:p.tin||'',tout:p.tout||'',vit:p.vit||''}; }), subs=D.list('substance');
   var start=meta.start||(pp[0]&&pp[0].tin)||wkNowQ(), nurses=wkNurses(), nurse=meta.nurse!==undefined?meta.nurse:((S.duty&&nurses.indexOf(S.duty.name)>=0)?S.duty.name:(nurses[0]||''));
   if(!pp.every(function(p){ return p.tin; })) wkTimes(pp,start);
+  // "Record in the drug-test log" starts ticked for a new draw; for a saved draw it shows what was chosen: ticked when its results are in the log
+  // (or none were entered yet), unticked when results were saved without logging — so fixing a typo later doesn't log them by surprise.
+  var logOn=!d.id||(S.data.drugTests||[]).some(function(t){ return t.notes==='سحب أسبوعي '+d.id; })||!d.people.some(function(p){ return p.res; });
   function row(p,i){ return '<tr data-i="'+i+'"><td>'+(i+1)+'</td><td class="ltr"><b>'+esc(p.tin)+'</b></td><td>'+dv(p.name)+'</td><td class="small notr">'+esc(p.job)+'</td><td class="ltr">'+esc(p.empId)+'</td><td class="small">'+esc(wkDeptOf(p))+'</td>'+
     '<td><input class="wk-v" value="'+esc(p.vit)+'" placeholder="Normal" style="width:110px"></td>'+
     '<td><select class="wk-r"><option value="">—</option><option value="Negative" '+(p.res==='Negative'?'selected':'')+'>سلبي</option><option value="Positive" '+(p.res==='Positive'?'selected':'')+'>إيجابي</option></select></td>'+
     '<td><select class="wk-s" '+(p.res==='Positive'?'':'disabled')+'><option value="">—</option>'+subs.map(function(s){ return '<option '+(s===p.sub?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></td><td class="ltr">'+esc(p.tout)+'</td></tr>'; }
   function draw(){ $('#wk_t').innerHTML='<tr><th>#</th><th>وقت الدخول</th><th>الاسم</th><th>المسمى الوظيفي</th><th>رقم الموظف</th><th>القسم</th><th>العلامات الحيوية</th><th>النتيجة</th><th>المادة (لو إيجابي)</th><th>وقت الخروج</th></tr>'+pp.map(row).join(''); }
   function save(print){
-    var bad=pp.filter(function(p){ return p.res==='Positive'&&!p.sub; }); if(bad.length&&!confirm('فيه نتيجة إيجابي من غير المادة. تكمّل؟')) return;
+    var bad=pp.filter(function(p){ return p.res==='Positive'&&!p.sub; }); if(bad.length&&!confirm(trText('فيه نتيجة إيجابي من غير المادة. تكمّل؟'))) return;
     call('api_saveWeekly',{id:d.id||'',people:pp,pool:d.id?'':d.pool,log:$('#wk_log').checked,meta:{start:start,nurse:nurse}}).then(function(r){ wkSaveLocal(r); closeModal(); toast('اتحفظ ✅'); if(S.page==='drug') render(); if(print) wkPrint(r.draw.id); }).catch(function(e){ mErr(errMsg(e)); }); }
   openModal({title:(d.id?'عينة الأسبوع '+d.id:'عينة الأسبوع الجديدة'),size:'wide',body:
     (d.pool?'<div class="muted small no-print wk-note" style="margin-bottom:8px">📝 '+esc(d.pool)+'<br><span style="opacity:.8">الملاحظة دي بتظهر في السيستم بس، ومش بتطلع في الورقة المطبوعة.</span></div>':'')+
@@ -6049,7 +6070,7 @@ function wkEdit(d,redo){
     fld('وقت أول حالة','<input type="time" id="wk_st" value="'+esc(start)+'" step="900">')+
     fld('الممرض المسؤول','<select id="wk_nu"><option value="">—</option>'+nurses.map(function(x){ return '<option '+(x===nurse?'selected':'')+'>'+esc(x)+'</option>'; }).join('')+'</select>')+
     '</div><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" data-act="wk-allnorm">💓 كل العلامات الحيوية Normal</button><button class="btn sm" data-act="wk-allneg">الكل سلبي</button><button class="btn sm" data-act="wk-clear">امسح النتايج</button>'+
-    '<label class="chk"><input type="checkbox" id="wk_log" checked> سجّل النتايج في سجل تحاليل المخدرات</label></div>'+
+    '<label class="chk"><input type="checkbox" id="wk_log"'+(logOn?' checked':'')+'> سجّل النتايج في سجل تحاليل المخدرات</label></div>'+
     '<div class="muted small" style="margin-bottom:6px">كل حالة ربع ساعة: وقت الخروج = وقت الدخول + 15 دقيقة، والحالة اللي بعدها بتبدأ وقت خروج اللي قبلها.</div>'+
     '<div class="tbl-wrap" style="max-height:52vh"><table class="t" id="wk_t"></table></div>',
     footer:'<button class="btn pri" data-act="wk-saveprint">💾 حفظ وطباعة</button><button class="btn" data-act="m-ok">💾 حفظ</button>'+(!d.id&&redo?'<button class="btn" data-act="wk-again">🎲 سحب تاني</button>':'')+'<button class="btn" data-act="mclose">إلغاء</button>',
@@ -6080,15 +6101,28 @@ function wkPrint(id){
 ACTIONS['wk-new']=function(){ wkForm(); };
 ACTIONS['wk-open']=function(el){ var d=(S.data.draws||[]).filter(function(x){ return x.id===el.dataset.id; })[0]; if(d) wkEdit({id:d.id,date:d.date,people:wkPeople(d),pool:d.pool,meta:wkMeta(d)}); };
 ACTIONS['wk-print']=function(el){ wkPrint(el.dataset.id); };
-ACTIONS['wk-doprint']=function(){ var st=document.createElement('style'); st.textContent='@page{size:A4 landscape;margin:9mm 10mm}'; document.head.appendChild(st); document.body.classList.add('printing-modal'); window.print(); setTimeout(function(){ document.body.classList.remove('printing-modal'); st.remove(); },800); };
+// Print a sheet from a clean copy: no modal, no scroll position, nothing floating — the paper is the same wherever the screen was scrolled.
+function printClean(node,land){ if(!node) return; var pa=document.getElementById('printArea'); if(!pa){ pa=document.createElement('div'); pa.id='printArea'; document.body.appendChild(pa); }
+  pa.innerHTML=''; var pb=document.getElementById('printBrand'); if(pb&&pb.classList.contains('on')&&!node.querySelector('.ps-head')){ var bc=pb.cloneNode(true); bc.removeAttribute('id'); pa.appendChild(bc); }   // sheets without their own header keep the clinic's logo strip
+  pa.appendChild(node.cloneNode(true)); var st=null; if(land){ st=document.createElement('style'); st.textContent='@page{size:A4 landscape;margin:9mm 10mm}'; document.head.appendChild(st); }
+  var done=false; function end(){ if(done) return; done=true; window.removeEventListener('afterprint',end); document.body.classList.remove('printing-clean'); pa.innerHTML=''; if(st) st.remove(); }
+  document.body.classList.add('printing-clean'); window.addEventListener('afterprint',end); window.print(); setTimeout(end,120000); }
+ACTIONS['wk-doprint']=function(){ printClean(document.querySelector('#modal .wk-sheet'),true); };
+(function(){ var orig=ACTIONS['print-modal']; ACTIONS['print-modal']=function(el){ var sh=document.querySelector('#modal .ps, #modal .draw-sheet'); if(sh) printClean(sh,!!sh.closest('.lg-wide')); else if(orig) orig(el); }; })();
 ACTIONS['draw-print']=function(el){ var d=(S.data.draws||[]).filter(function(x){return x.id===el.dataset.id;})[0]; if(!d) return; if(d.kind==='weekly') wkPrint(d.id); else drawSheet(JSON.parse(d.people||'[]'),d.pool,d.id,d.date); };
 RO_ACTS['wk-new']=1; RO_ACTS['wk-open']=1; RO_ACTS['draw-del']=1;
 ACTIONS['draw-del']=function(el){ var id=el.dataset.id, d=(S.data.draws||[]).filter(function(x){ return x.id===id; })[0]; if(!d) return;
   var tag='سحب أسبوعي '+id, n=(S.data.drugTests||[]).filter(function(t){ return t.notes===tag; }).length;
-  confirmBox('مسح السحب '+id,'هيتمسح السحب '+id+' بتاريخ '+fd(d.date)+' ('+d.count+' عينة) نهائيًا.'+(n?'\nوهيتمسح معاه '+n+' نتيجة اتسجلت منه في سجل تحاليل المخدرات.':'')+'\n\nالمسح مش هينفع يترجع.','🗑 امسح',true).then(function(ok){ if(!ok) return;
+  confirmBox('مسح السحب '+id,ML('هيتمسح السحب '+id+' بتاريخ '+fd(d.date)+' ('+d.count+' عينة) نهائيًا.'+(n?'\nوهيتمسح معاه '+n+' نتيجة اتسجلت منه في سجل تحاليل المخدرات.':'')+'\n\nالمسح مش هينفع يترجع.',
+    'Draw '+id+' of '+fd(d.date)+' ('+d.count+' samples) will be deleted permanently.'+(n?'\n'+n+' result(s) it recorded in the drug-test log will be deleted with it.':'')+'\n\nThis cannot be undone.',
+    'Выборка '+id+' от '+fd(d.date)+' (проб: '+d.count+') будет удалена навсегда.'+(n?'\nВместе с ней из журнала тестов будут удалены её результаты: '+n+'.':'')+'\n\nЭто действие нельзя отменить.'),'🗑 امسح',true).then(function(ok){ if(!ok) return;
     call('api_deleteDraw',id).then(function(r){ r=typeof r==='string'?JSON.parse(r):r;
       S.data.draws=(S.data.draws||[]).filter(function(x){ return x.id!==id; }); S.data.drugTests=(S.data.drugTests||[]).filter(function(t){ return r.removed.indexOf(t.id)<0; });
-      if(window.derive) try{ derive(); }catch(e){} toast('اتمسح السحب '+id+' ✅'); render(); }).catch(function(e){ toast(errMsg(e),true); }); }); };
+      if(window.derive) try{ derive(); }catch(e){} toast(ML('اتمسح السحب '+id+' ✅','Draw '+id+' deleted ✅','Выборка '+id+' удалена ✅')); render(); }).catch(function(e){ toast(errMsg(e),true); }); }); };
+// A result that came from a weekly draw is edited from the draw (the server refuses to change it on its own, so the sheet and the log stay the same).
+function wkDrawOfTest(t){ var m=/^سحب أسبوعي (RD\d+)$/.exec(String(t&&t.notes||'')); if(!m) return null; return (S.data.draws||[]).filter(function(x){ return x.id===m[1]&&x.kind==='weekly'; })[0]||null; }
+(function(){ var orig=ACTIONS['dt-edit']; ACTIONS['dt-edit']=function(el){ var t=(S.data.drugTests||[]).filter(function(x){ return x.id===el.dataset.id; })[0], d=wkDrawOfTest(t);
+  if(d){ ACTIONS['wk-open']({dataset:{id:d.id}}); return; } orig(el); }; })();
 // Excel export follows the same filters as the screen (dates, result, search) and says where each test came from.
 ACTIONS['csv-drug']=function(){ var u=S.ui.drug; var L=S.data.drugTests.filter(function(x){ return x.date>=u.from&&x.date<=u.to&&(!u.res||x.result===u.res)&&(!u.q||low(x.name+' '+x.empId).indexOf(low(u.q))>=0); }).sort(function(a,b){ return a.date<b.date?-1:1; });
   csv('drug_tests_'+u.from+'_'+u.to,['Date','Patient ID','Name','Employee ID','Department','Result','Substance','Source','Notes'],L.map(function(x){ var p=D.pById[x.patientId]||{}; return [x.date,x.patientId,x.name,x.empId,p.dept||'',x.result,x.result==='Positive'?x.substance:'',x.visitId?'Visit '+x.visitId:(/^سحب أسبوعي /.test(x.notes||'')?'Weekly draw '+String(x.notes).replace('سحب أسبوعي ',''):'Manual'),x.notes]; })); };
@@ -6098,7 +6132,7 @@ ACTIONS['csv-drug']=function(){ var u=S.ui.drug; var L=S.data.drugTests.filter(f
   h=h.replace('<button class="btn" data-act="dt-draw">🎲 سحب عينة عشوائية</button>','<button class="btn" data-act="dt-draw">🎲 سحب مخصص</button>');
   var dr=(S.data.draws||[]).slice().sort(function(a,b){ return a.id<b.id?1:-1; }).slice(0,15);
   if(dr.length) h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>آخر السحوبات العشوائية</h3></div><div class="bd tight tbl-wrap"><table class="t"><tr><th>رقم السحب</th><th>النوع</th><th>التاريخ</th><th class="num">العدد</th><th>النتايج</th><th>طريقة الاختيار</th><th>بواسطة</th><th></th></tr>'+
-    dr.map(function(d){ var w=d.kind==='weekly'; return '<tr><td class="ltr">'+esc(d.id)+'</td><td>'+(w?badge('g','أسبوعي'):'<span class="muted">مخصص</span>')+'</td><td>'+fd(d.date)+'</td><td class="num">'+d.count+'</td><td class="small">'+(w?wkCountsHtml(wkPeople(d)):'—')+'</td><td class="small muted">'+esc(d.pool)+'</td><td class="small">'+esc(userName(d.by))+'</td><td style="white-space:nowrap">'+(w&&canWrite()?'<button class="btn sm" data-act="wk-open" data-id="'+esc(d.id)+'">✏️</button> ':'')+'<button class="btn sm" data-act="draw-print" data-id="'+esc(d.id)+'">🖨</button>'+(canWrite()?' <button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑</button>':'')+'</td></tr>'; }).join('')+'</table></div></div>';
+    dr.map(function(d){ var w=d.kind==='weekly'; return '<tr><td class="ltr">'+esc(d.id)+'</td><td>'+(w?badge('g','أسبوعي'):'<span class="muted">مخصص</span>')+'</td><td>'+fd(d.date)+'</td><td class="num">'+d.count+'</td><td class="small">'+(w?wkCountsHtml(wkPeople(d)):'—')+'</td><td class="small muted">'+esc(d.pool)+'</td><td class="small">'+esc(userName(d.by))+'</td><td style="white-space:nowrap">'+(w&&canWrite()?'<button class="btn sm" data-act="wk-open" data-id="'+esc(d.id)+'">✏️</button> ':'')+'<button class="btn sm" data-act="draw-print" data-id="'+esc(d.id)+'">🖨</button>'+(canWrite()&&S.data.user&&S.data.user.role==='admin'?' <button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑</button>':'')+'</td></tr>'; }).join('')+'</table></div></div>';
   return wkCard()+'<div style="margin-top:14px"></div>'+h; }; })();
 /* Exams in the viewer's language: the exam's own stored English/Russian copy comes first
    (hand-written for the ready-made exams, automatic for exams the clinic writes), then the older ways. */
