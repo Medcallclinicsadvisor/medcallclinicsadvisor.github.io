@@ -1249,6 +1249,14 @@ html[dir=ltr] .hq-go{direction:ltr}
   .wk-sheet .wk-sb{min-height:0}
   .wk-sheet .wk-signs .wk-sl{margin-top:16px}
 }
+
+/* no scrollbars on paper (v71) */
+@media print{
+  html,body{overflow:visible!important;height:auto!important;max-height:none!important}
+  body.printing-modal .overlay,body.printing-modal #modal,body.printing-modal .dialog,body.printing-modal .db,body.printing-modal .tbl-wrap{overflow:visible!important;max-height:none!important;height:auto!important;position:static!important}
+  *{scrollbar-width:none!important}
+  *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -4581,6 +4589,7 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("الأسبوع","Week","Неделя");
   add("لسه متسحبتش عينة الأسبوع ده.","This week’s sample has not been drawn yet.","Выборка на эту неделю ещё не сделана.");
   add("🎲 اسحب عينة الأسبوع (10)","🎲 Draw this week’s sample (10)","🎲 Выборка недели (10)");
+  add("🗑 مسح","🗑 Delete","🗑 Удалить"); add("مسح السحب","Delete draw","Удалить выборку"); add("🗑 امسح","🗑 Delete","🗑 Удалить");
   add("＋ سحب إضافي للأسبوع ده","＋ Extra draw for this week","＋ Дополнительная выборка на неделю");
   add("✏️ سجّل النتايج","✏️ Enter results","✏️ Ввести результаты");
   add("✏️ تعديل","✏️ Edit","✏️ Изменить");
@@ -5977,7 +5986,7 @@ function wkCard(){
   var t=today(), ws=wkOf(t), we=addDays(ws,6), cur=wkDraws().filter(function(d){ return d.week===ws; }).sort(function(a,b){ return a.id<b.id?1:-1; });
   var h='<div class="card wk-card"><div class="hd"><h3>🗓 التحليل العشوائي الأسبوعي</h3><span class="muted small">الأسبوع: '+fd(ws)+' ← '+fd(we)+'</span></div><div class="bd">';
   if(cur.length){ h+=cur.map(function(d){ var pp=wkPeople(d), c=wkCounts(pp); return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><b class="ltr">'+esc(d.id)+'</b><span>'+fd(d.date)+'</span><span>'+pp.length+' عينة</span><span>'+wkCountsHtml(pp)+'</span><span class="sp"></span>'+
-      (canWrite()?'<button class="btn sm'+(c['']?' pri':'')+'" data-act="wk-open" data-id="'+esc(d.id)+'">'+(c['']?'✏️ سجّل النتايج':'✏️ تعديل')+'</button>':'')+'<button class="btn sm" data-act="wk-print" data-id="'+esc(d.id)+'">🖨 طباعة</button></div>'; }).join('');
+      (canWrite()?'<button class="btn sm'+(c['']?' pri':'')+'" data-act="wk-open" data-id="'+esc(d.id)+'">'+(c['']?'✏️ سجّل النتايج':'✏️ تعديل')+'</button>':'')+'<button class="btn sm" data-act="wk-print" data-id="'+esc(d.id)+'">🖨 طباعة</button>'+(canWrite()?'<button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑 مسح</button>':'')+'</div>'; }).join('');
     if(canWrite()) h+='<button class="btn sm" data-act="wk-new" style="margin-top:4px">＋ سحب إضافي للأسبوع ده</button>'; }
   else h+='<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span>لسه متسحبتش عينة الأسبوع ده.</span><span class="sp"></span>'+(canWrite()?'<button class="btn pri" data-act="wk-new">🎲 اسحب عينة الأسبوع (10)</button>':'')+'</div>';
   return h+'</div></div>';
@@ -6073,7 +6082,13 @@ ACTIONS['wk-open']=function(el){ var d=(S.data.draws||[]).filter(function(x){ re
 ACTIONS['wk-print']=function(el){ wkPrint(el.dataset.id); };
 ACTIONS['wk-doprint']=function(){ var st=document.createElement('style'); st.textContent='@page{size:A4 landscape;margin:9mm 10mm}'; document.head.appendChild(st); document.body.classList.add('printing-modal'); window.print(); setTimeout(function(){ document.body.classList.remove('printing-modal'); st.remove(); },800); };
 ACTIONS['draw-print']=function(el){ var d=(S.data.draws||[]).filter(function(x){return x.id===el.dataset.id;})[0]; if(!d) return; if(d.kind==='weekly') wkPrint(d.id); else drawSheet(JSON.parse(d.people||'[]'),d.pool,d.id,d.date); };
-RO_ACTS['wk-new']=1; RO_ACTS['wk-open']=1;
+RO_ACTS['wk-new']=1; RO_ACTS['wk-open']=1; RO_ACTS['draw-del']=1;
+ACTIONS['draw-del']=function(el){ var id=el.dataset.id, d=(S.data.draws||[]).filter(function(x){ return x.id===id; })[0]; if(!d) return;
+  var tag='سحب أسبوعي '+id, n=(S.data.drugTests||[]).filter(function(t){ return t.notes===tag; }).length;
+  confirmBox('مسح السحب '+id,'هيتمسح السحب '+id+' بتاريخ '+fd(d.date)+' ('+d.count+' عينة) نهائيًا.'+(n?'\nوهيتمسح معاه '+n+' نتيجة اتسجلت منه في سجل تحاليل المخدرات.':'')+'\n\nالمسح مش هينفع يترجع.','🗑 امسح',true).then(function(ok){ if(!ok) return;
+    call('api_deleteDraw',id).then(function(r){ r=typeof r==='string'?JSON.parse(r):r;
+      S.data.draws=(S.data.draws||[]).filter(function(x){ return x.id!==id; }); S.data.drugTests=(S.data.drugTests||[]).filter(function(t){ return r.removed.indexOf(t.id)<0; });
+      if(window.derive) try{ derive(); }catch(e){} toast('اتمسح السحب '+id+' ✅'); render(); }).catch(function(e){ toast(errMsg(e),true); }); }); };
 // Excel export follows the same filters as the screen (dates, result, search) and says where each test came from.
 ACTIONS['csv-drug']=function(){ var u=S.ui.drug; var L=S.data.drugTests.filter(function(x){ return x.date>=u.from&&x.date<=u.to&&(!u.res||x.result===u.res)&&(!u.q||low(x.name+' '+x.empId).indexOf(low(u.q))>=0); }).sort(function(a,b){ return a.date<b.date?-1:1; });
   csv('drug_tests_'+u.from+'_'+u.to,['Date','Patient ID','Name','Employee ID','Department','Result','Substance','Source','Notes'],L.map(function(x){ var p=D.pById[x.patientId]||{}; return [x.date,x.patientId,x.name,x.empId,p.dept||'',x.result,x.result==='Positive'?x.substance:'',x.visitId?'Visit '+x.visitId:(/^سحب أسبوعي /.test(x.notes||'')?'Weekly draw '+String(x.notes).replace('سحب أسبوعي ',''):'Manual'),x.notes]; })); };
@@ -6083,7 +6098,7 @@ ACTIONS['csv-drug']=function(){ var u=S.ui.drug; var L=S.data.drugTests.filter(f
   h=h.replace('<button class="btn" data-act="dt-draw">🎲 سحب عينة عشوائية</button>','<button class="btn" data-act="dt-draw">🎲 سحب مخصص</button>');
   var dr=(S.data.draws||[]).slice().sort(function(a,b){ return a.id<b.id?1:-1; }).slice(0,15);
   if(dr.length) h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>آخر السحوبات العشوائية</h3></div><div class="bd tight tbl-wrap"><table class="t"><tr><th>رقم السحب</th><th>النوع</th><th>التاريخ</th><th class="num">العدد</th><th>النتايج</th><th>طريقة الاختيار</th><th>بواسطة</th><th></th></tr>'+
-    dr.map(function(d){ var w=d.kind==='weekly'; return '<tr><td class="ltr">'+esc(d.id)+'</td><td>'+(w?badge('g','أسبوعي'):'<span class="muted">مخصص</span>')+'</td><td>'+fd(d.date)+'</td><td class="num">'+d.count+'</td><td class="small">'+(w?wkCountsHtml(wkPeople(d)):'—')+'</td><td class="small muted">'+esc(d.pool)+'</td><td class="small">'+esc(userName(d.by))+'</td><td style="white-space:nowrap">'+(w&&canWrite()?'<button class="btn sm" data-act="wk-open" data-id="'+esc(d.id)+'">✏️</button> ':'')+'<button class="btn sm" data-act="draw-print" data-id="'+esc(d.id)+'">🖨</button></td></tr>'; }).join('')+'</table></div></div>';
+    dr.map(function(d){ var w=d.kind==='weekly'; return '<tr><td class="ltr">'+esc(d.id)+'</td><td>'+(w?badge('g','أسبوعي'):'<span class="muted">مخصص</span>')+'</td><td>'+fd(d.date)+'</td><td class="num">'+d.count+'</td><td class="small">'+(w?wkCountsHtml(wkPeople(d)):'—')+'</td><td class="small muted">'+esc(d.pool)+'</td><td class="small">'+esc(userName(d.by))+'</td><td style="white-space:nowrap">'+(w&&canWrite()?'<button class="btn sm" data-act="wk-open" data-id="'+esc(d.id)+'">✏️</button> ':'')+'<button class="btn sm" data-act="draw-print" data-id="'+esc(d.id)+'">🖨</button>'+(canWrite()?' <button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑</button>':'')+'</td></tr>'; }).join('')+'</table></div></div>';
   return wkCard()+'<div style="margin-top:14px"></div>'+h; }; })();
 /* Exams in the viewer's language: the exam's own stored English/Russian copy comes first
    (hand-written for the ready-made exams, automatic for exams the clinic writes), then the older ways. */
