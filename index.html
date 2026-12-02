@@ -49,7 +49,22 @@ window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); w
   // Sign-in screen look (client logo, colours): kept on the device, refreshed in the background.
   post('api_publicBoot',[MC_CID]).then(function(s){ var v=typeof s==='string'?JSON.parse(s):s; var old=JSON.stringify(pub||{}), nw=JSON.stringify(v); try{ localStorage.setItem(K,nw); }catch(e){}
     if(old!==nw&&!localStorage.getItem('clinic_sess')&&!sessionStorage.getItem('mc_pubre')){ sessionStorage.setItem('mc_pubre','1'); location.reload(); } }).catch(function(){});
-  if('serviceWorker' in navigator) window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  // Updates: every release changes sw.js. The app asks for it when it opens, when it comes back to the front and every few minutes;
+  // as soon as the new copy is on the device the page reloads by itself — unless something is being typed, then a small bar offers it.
+  if('serviceWorker' in navigator){
+    var had=!!navigator.serviceWorker.controller, done=false;
+    var busy=function(){ try{ if(window.MODAL) return true; if(window.S&&S.form&&S.form.dirty) return true; var l2=document.getElementById('lg2'); if(l2&&!l2.classList.contains('hidden')) return true; var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value) return true; }catch(e){} return false; };
+    var tr=function(t){ try{ return window.trText?trText(t):t; }catch(e){ return t; } };
+    var apply=function(){ if(done) return; if(!busy()){ done=true; location.reload(); return; }
+      if(!document.getElementById('mcUpd')){ var b=document.createElement('div'); b.id='mcUpd'; b.setAttribute('style','position:fixed;z-index:99999;left:12px;right:12px;bottom:12px;background:#0f766e;color:#fff;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 14px Cairo,Tahoma,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)');
+        var sp=document.createElement('span'); sp.textContent=tr('فيه تحديث جديد للسيستم'); var bt=document.createElement('button'); bt.textContent=tr('حدّث دلوقتي'); bt.setAttribute('style','background:#fff;color:#0f766e;border:0;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer'); bt.onclick=function(){ done=true; location.reload(); };
+        b.appendChild(sp); b.appendChild(bt); document.body.appendChild(b); }
+      setTimeout(apply,5000); };
+    window.mcUpdateState=function(){ return {had:had,done:done}; };
+    navigator.serviceWorker.addEventListener('controllerchange',function(){ if(had) apply(); else had=true; });
+    window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').then(function(reg){ var chk=function(){ try{ reg.update(); }catch(e){} };
+      document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') chk(); }); window.addEventListener('online',chk); setInterval(chk,5*60*1000); }).catch(function(){}); });
+  }
 })();
 </script>
 
@@ -1267,6 +1282,12 @@ html[dir=ltr] .hq-go{direction:ltr}
   body.printing-clean>*:not(#printArea){display:none!important}
   body.printing-clean #printArea{display:block!important;width:100%}
 }
+.noemp-warn{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vd-sheet{font-size:14px;color:#101828;text-align:left}.vd-sheet h4{margin:16px 0 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#0f766e}
+.vd-t{width:100%;border-collapse:collapse}.vd-t th{width:210px;text-align:left;font-weight:600;color:#475467;vertical-align:top;padding:6px 10px;border:1px solid #d0d5dd;background:#f9fafb}.vd-t td{padding:6px 10px;border:1px solid #d0d5dd}
+.vd-p{margin:14px 0 0;line-height:1.9;font-size:15px}.vd-note{margin-top:14px;color:#667085;font-size:12px}
+.vd-lines i{display:block;border-bottom:1px solid #98a2b3;height:30px}.vd-foot{margin-top:26px;border-top:1px solid #d0d5dd;padding-top:8px;text-align:center;color:#667085;font-size:11.5px}
+.vd-sheet .ps-sign{margin-top:54px}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -4598,6 +4619,14 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("🗓 التحليل العشوائي الأسبوعي","🗓 Weekly random drug test","🗓 Еженедельный случайный тест");
   add("التحليل العشوائي الأسبوعي","Weekly random drug test","Еженедельный случайный тест");
   add("الأسبوع:","Week:","Неделя:");
+  add("⚠ المريض ده من غير رقم موظف","⚠ This person has no employee ID","⚠ У пациента нет табельного номера");
+  add("سجّل الرقم","Add the ID","Указать номер");
+  add("🖨 خطاب تحويل","🖨 Referral letter","🖨 Направление");
+  add("🖨 إفادة إجازة","🖨 Sick-leave certificate","🖨 Справка о больничном");
+  add("خطاب تحويل —","Referral letter —","Направление —");
+  add("إفادة إجازة مرضية —","Sick-leave certificate —","Справка о больничном —");
+  add("فيه تحديث جديد للسيستم","A new version is ready","Доступна новая версия");
+  add("حدّث دلوقتي","Update now","Обновить");
   add("عيادات Medcall","Medcall clinics","Клиники Medcall");
   add("مفيش إيميلات متحددة للتقرير الشهري.","No email addresses are set for the monthly report.","Адреса для ежемесячного отчёта не указаны.");
   add("فيه تحديثات جديدة هتظهر لما تخلص","New updates will show when you finish","Новые данные появятся, когда вы закончите");
@@ -5457,7 +5486,7 @@ function addLinks(old,urls){ return linksOf(old).concat(urls).join('\n'); }
 
 /* ---------- CSV export ---------- */
 function csv(name,head,rows){
-  var lines=[head].concat(rows).map(function(r){ return r.map(function(c){ c=c===null||c===undefined?'':String(c); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c; }).join(','); });
+  var lines=[head].concat(rows).map(function(r){ return r.map(function(c){ c=c===null||c===undefined?'':String(c); if(/^[=+@\t\r]/.test(c)||(/^-/.test(c)&&isNaN(Number(c)))) c="'"+c; /* a cell that starts like a formula is kept as plain text when the file is opened in Excel */ return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c; }).join(','); });
   var blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
 }
@@ -5670,7 +5699,7 @@ function clinicSwitch(id){
   $('#shell').classList.add('hidden'); $('#loading').classList.remove('hidden');
   return load();
 }
-function brandName(){ if(CID==='home') return 'Nept Clinic'; return (S.data&&S.data.settings&&S.data.settings.clinicName)||lsGet('clinic_cname')||BOOT_CNAME||'MEDCALL'; }
+function brandName(){ if(window.MC_HQ&&!(S.data&&S.data.user)) return 'Medcall Clinics'; if(CID==='home') return 'Nept Clinic'; return (S.data&&S.data.settings&&S.data.settings.clinicName)||lsGet('clinic_cname')||BOOT_CNAME||'MEDCALL'; }
 function hqChrome(){ var on=S.page==='hq'; document.body.classList.toggle('hqp',on); var sm=$('.brand small'); if(sm) sm.textContent=on?'Medcall Clinics':brandName(); }
 function clinicBar(){
   document.body.classList.toggle('clx',CID!=='home');
@@ -6138,6 +6167,47 @@ ACTIONS['csv-drug']=function(){ var u=S.ui.drug; var L=S.data.drugTests.filter(f
   if(dr.length) h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>آخر السحوبات العشوائية</h3></div><div class="bd tight tbl-wrap"><table class="t"><tr><th>رقم السحب</th><th>النوع</th><th>التاريخ</th><th class="num">العدد</th><th>النتايج</th><th>طريقة الاختيار</th><th>بواسطة</th><th></th></tr>'+
     dr.map(function(d){ var w=d.kind==='weekly'; return '<tr><td class="ltr">'+esc(d.id)+'</td><td>'+(w?badge('g','أسبوعي'):'<span class="muted">مخصص</span>')+'</td><td>'+fd(d.date)+'</td><td class="num">'+d.count+'</td><td class="small">'+(w?wkCountsHtml(wkPeople(d)):'—')+'</td><td class="small muted">'+esc(d.pool)+'</td><td class="small">'+esc(userName(d.by))+'</td><td style="white-space:nowrap">'+(w&&canWrite()?'<button class="btn sm" data-act="wk-open" data-id="'+esc(d.id)+'">✏️</button> ':'')+'<button class="btn sm" data-act="draw-print" data-id="'+esc(d.id)+'">🖨</button>'+(canWrite()&&S.data.user&&S.data.user.role==='admin'?' <button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑</button>':'')+'</td></tr>'; }).join('')+'</table></div></div>';
   return wkCard()+'<div style="margin-top:14px"></div>'+h; }; })();
+
+/* ---------- Printed papers from a case: hospital referral letter and sick-leave certificate; warning for a worker with no employee number ---------- */
+(function(){
+  // 1) the case form warns when the chosen person has no employee number (visitors are expected not to have one)
+  var pc=patientCard;
+  patientCard=function(pid){ var h=pc(pid), p=D.pById[pid];
+    if(p&&!String(p.empId||'').trim()&&p.type!=='Visitor') h=h.replace('<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">',function(m){ return m+'<div class="alert a noemp-warn"><span>⚠ المريض ده من غير رقم موظف</span> <button class="btn sm" data-act="vd-emp" data-id="'+esc(p.id)+'">سجّل الرقم</button></div>'; });
+    return h; };
+  // 2) buttons on the case details
+  var ov=openVisit;
+  openVisit=function(id){ ov(id); var v=D.vById[id], df=$('#modal .df'); if(!v||!df||v.status==='Cancelled') return;
+    var b=''; if(v.hospitalReferral==='Yes'||v.ambulance==='Yes') b+='<button class="btn" data-act="vd-ref" data-id="'+esc(id)+'">🖨 خطاب تحويل</button>';
+    if(v.workStatus==='Sick Leave') b+='<button class="btn" data-act="vd-leave" data-id="'+esc(id)+'">🖨 إفادة إجازة</button>';
+    if(!b) return; var pm=df.querySelector('[data-act="print-modal"]'); if(pm) pm.insertAdjacentHTML('afterend',b); else df.insertAdjacentHTML('beforeend',b); if(typeof trNode==='function') trNode(df); };
+})();
+function vdDate(iso){ if(!iso) return '—'; var p=String(iso).split('-'), M=['January','February','March','April','May','June','July','August','September','October','November','December']; return p.length===3?Number(p[2])+' '+(M[Number(p[1])-1]||p[1])+' '+p[0]:iso; }
+function vdRow(k,v){ return '<tr><th>'+k+'</th><td dir="auto">'+(v===''||v===undefined||v===null?'—':v)+'</td></tr>'; }
+function vdSheet(title,inner,signers){ return '<div class="ps vd-sheet notr" dir="ltr" lang="en">'+printHead(title)+inner+'<div class="ps-sign">'+signers.map(function(s){ return '<div><span></span>'+s+'</div>'; }).join('')+'</div><div class="vd-foot">'+esc(setg('clinicName')||'MEDCALL')+' · MEDCALL — Your health is our priority</div></div>'; }
+function vdWho(v){ var p=D.pById[v.patientId]||{}; return '<table class="vd-t">'+vdRow('Name','<b>'+esc(v.patientName)+'</b>')+vdRow('Employee ID',esc(v.empId))+vdRow('Job / Department',esc([p.job,p.dept].filter(Boolean).join(' — ')))+vdRow('Company',esc(setg('clientName')))+vdRow('Age',v.age!==''&&v.age!==undefined?esc(v.age):'')+'</table>'; }
+function vdOpen(title,tdata,html){ openModal({title:title,tdata:tdata,size:'wide',body:html,footer:'<button class="btn pri" data-act="print-modal">🖨 طباعة</button><button class="btn" data-act="mclose">إغلاق</button>'}); }
+function vdReferral(id){
+  var v=D.vById[id]; if(!v) return; var hosp=v.hospital||v.ambulanceHospital||'';
+  var vit=[['BP',v.bpSys||v.bpDia?(v.bpSys||'?')+'/'+(v.bpDia||'?')+' mmHg':''],['Pulse',v.pulse!==''&&v.pulse!==undefined?v.pulse+' bpm':''],['Temp',v.temp!==''&&v.temp!==undefined?v.temp+' °C':''],['SpO2',v.spo2!==''&&v.spo2!==undefined?v.spo2+' %':''],['RBS',v.rbs!==''&&v.rbs!==undefined?v.rbs+' mg/dL':'']].filter(function(x){ return x[1]; }).map(function(x){ return x[0]+' '+esc(x[1]); }).join(' · ');
+  var h='<table class="vd-t">'+vdRow('Date',esc(vdDate(v.date))+(v.timeIn?' · '+esc(v.timeIn):''))+vdRow('Case No.',esc(v.id))+vdRow('Referred to','<b>'+esc(hosp)+'</b>')+vdRow('Transport',v.ambulance==='Yes'?'Ambulance'+(v.ambulanceTime?' — left at '+esc(v.ambulanceTime):''):'Own transport / company vehicle')+'</table>'+
+    '<h4>Patient</h4>'+vdWho(v)+
+    '<h4>Clinical summary</h4><table class="vd-t">'+vdRow('Complaint',esc(v.complaint))+vdRow('Vital signs',vit)+vdRow('Provisional diagnosis','<b>'+esc(v.diagnosis)+'</b>'+(v.icd?' ('+esc(v.icd)+')':''))+vdRow('Treatment given at the clinic','<span style="white-space:pre-line">'+esc([v.notes,v.meds].filter(Boolean).join('\n'))+'</span>')+vdRow('Known allergy',esc((D.pById[v.patientId]||{}).allergy))+'</table>'+
+    '<h4>Reason for referral / request</h4><div class="vd-lines"><i></i><i></i><i></i></div>';
+  vdOpen('خطاب تحويل — ',v.id,vdSheet('Medical Referral Letter',h,['Clinic Physician — name, signature and stamp','Received by (hospital)']));
+}
+function vdLeave(id){
+  var v=D.vById[id]; if(!v) return; var n=Number(v.sickDays)||0, last=n>0?addDays(v.date,n-1):v.date;
+  var h='<table class="vd-t">'+vdRow('Date of issue',esc(vdDate(today())))+vdRow('Case No.',esc(v.id))+'</table>'+
+    '<h4>Employee</h4>'+vdWho(v)+
+    '<p class="vd-p">This is to certify that the above-named person was examined at the clinic on <b>'+esc(vdDate(v.date))+'</b> and is <b>unfit for work for '+n+' day'+(n===1?'':'s')+'</b>, from <b>'+esc(vdDate(v.date))+'</b> to <b>'+esc(vdDate(last))+'</b> inclusive.</p>'+
+    '<p class="vd-p">Expected return to work: <b>'+esc(vdDate(v.expectedReturn))+'</b>'+(v.actualReturn?' · Actual return: <b>'+esc(vdDate(v.actualReturn))+'</b>':'')+'.</p>'+
+    '<p class="vd-note">Medical details are confidential and are kept in the clinic record.</p>';
+  vdOpen('إفادة إجازة مرضية — ',v.id,vdSheet('Sick Leave Certificate',h,['Clinic Physician — name, signature and stamp','Employee signature']));
+}
+ACTIONS['vd-ref']=function(el){ vdReferral(el.dataset.id); };
+ACTIONS['vd-leave']=function(el){ vdLeave(el.dataset.id); };
+ACTIONS['vd-emp']=function(el){ var id=el.dataset.id; editPatient(id,function(){ var c=$('#pcard'); if(c&&S.form&&S.form.visit&&S.form.visit.patientId===id) c.innerHTML=patientCard(id); else render(); }); };
 /* Exams in the viewer's language: the exam's own stored English/Russian copy comes first
    (hand-written for the ready-made exams, automatic for exams the clinic writes), then the older ways. */
 (function(){
@@ -6254,7 +6324,7 @@ window.addEventListener('beforeunload',function(){ saveDraft(); });
 })();
 
 S.duty=dutyLoad();
-try{ google.script.url.getLocation(function(loc){ var v=loc&&loc.parameter&&loc.parameter.v, pv=loc&&loc.parameter&&loc.parameter.preview; if(v==='mgmt'||v==='team') S.urlMode=v; if(loc&&loc.parameter&&loc.parameter.page==='clinics') S.startHq=1; if(pv==='login'){ S.preview=1; loginScreen(); return; } if(pv==='entry') S.preview=2; load(); }); }catch(e){ load(); }
+try{ google.script.url.getLocation(function(loc){ var v=loc&&loc.parameter&&loc.parameter.v, pv=loc&&loc.parameter&&loc.parameter.preview; if(v==='mgmt'||v==='team') S.urlMode=v; if(window.MC_HQ||(loc&&loc.parameter&&loc.parameter.page==='clinics')) S.startHq=1; if(pv==='login'){ S.preview=1; loginScreen(); return; } if(pv==='entry') S.preview=2; load(); }); }catch(e){ load(); }
 </script>
 </body>
 </html>
