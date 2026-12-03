@@ -1314,6 +1314,11 @@ body.ro [data-act="app-theme"],body.snapshot [data-act="app-theme"]{pointer-even
 .hr-n.g b{color:#067647}.hr-n.r b{color:#b42318}
 .hr-sec{border:1px solid #e4e7ec;border-radius:12px;margin-top:10px;background:#fff}.hr-sec>summary{cursor:pointer;padding:10px 12px;list-style:revert}.hr-sec>.tbl-wrap,.hr-sec>div{padding:0 12px 10px}
 .hr-sec .tbl-wrap{max-height:340px;overflow:auto}.hr-old{color:#98a2b3;text-decoration:line-through}
+
+/* staff health follow-up */
+.pill.care-due{background:#fef0c7;color:#b54708}.pill.care-late{background:#fee4e2;color:#b42318}
+.care-h{margin:16px 0 8px;font-size:13px;color:#475467;border-top:1px solid #eaecf0;padding-top:12px}
+.care-kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 18px;margin-top:12px;padding:12px;border:1px solid #eaecf0;border-radius:12px;background:#fcfcfd}
 .ex-algo{margin:6px 0 0;padding-inline-start:22px;line-height:1.7}.ex-algo li{margin:2px 0}
 </style>
 </head>
@@ -2356,7 +2361,7 @@ function patientCard(pid){
   h+='<dl class="kv" style="margin:10px 0 0"><dt>الكود</dt><dd class="ltr">'+esc(p.id)+'</dd><dt>رقم الموظف</dt><dd class="ltr">'+(esc(p.empId)||noEmp())+'</dd><dt>النوع</dt><dd>'+esc(AR.ptype[p.type]||p.type||'—')+'</dd>'+(p.job?'<dt>الوظيفة</dt><dd>'+esc(p.job)+'</dd>':'')+'<dt>السن</dt><dd>'+(age!==''?age+' سنة':'<span class="muted">غير مسجل</span>')+'</dd><dt>التأمين</dt><dd>'+insBadge(p.empId?p.insurance:'No Employee ID')+'</dd><dt>زيارات الشهر</dt><dd>'+thisMonth+'</dd><dt>آخر زيارة</dt><dd>'+(last?fd(last.date)+' — '+esc(last.diagnosis):'أول زيارة')+'</dd></dl>';
   h+='</div>';
   h+='<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">';
-  h+= p.allergy? '<div class="alert r">⚠ حساسية: '+esc(p.allergy)+'</div>' : '<div class="alert g">لا توجد حساسية مسجلة</div>';
+  h+= p.allergy? '<div class="alert r">⚠ حساسية: '+esc(p.allergy)+'</div>' : '<div class="alert g">لا توجد حساسية مسجلة</div>'; h+=careAlerts(p);
   if(leave) h+='<div class="alert a">المريض في إجازة مرضية من '+fd(leave.v.date)+' ('+leave.v.sickDays+' يوم) — '+(leave.status==='overdue'?'متأخر '+leave.over+' يوم':'رجوع '+fd(leave.due))+'</div>';
   if(thisMonth>=3) h+='<div class="alert a">زار العيادة '+thisMonth+' مرات الشهر ده</div>';
   if(lastDt&&lastDt.result==='Positive') h+='<div class="alert a">آخر تحليل مخدرات ('+fd(lastDt.date)+'): إيجابي'+(lastDt.substance?' — '+esc(lastDt.substance):'')+'</div>';
@@ -2621,7 +2626,7 @@ PAGES.patients=function(){
     '<select data-uf="type" style="width:auto"><option value="">كل الأنواع</option>'+Object.keys(AR.ptype).map(function(k){return '<option value="'+k+'" '+(u.type===k?'selected':'')+'>'+AR.ptype[k]+'</option>';}).join('')+'</select>'+
     '<select data-uf="ins" style="width:auto"><option value="">التأمين: الكل</option><option value="Insured" '+(u.ins==='Insured'?'selected':'')+'>مؤمَّن عليه</option><option value="Not Insured" '+(u.ins==='Not Insured'?'selected':'')+'>غير مؤمَّن</option></select>'+
     (deptList().length?'<select data-uf="dept" style="width:auto"><option value="">كل الأقسام</option>'+deptList().map(function(x){return '<option '+(u.dept===x?'selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>':'')+
-    '<select data-uf="work" style="width:auto"><option value="">حالة العمل: الكل</option><option value="on" '+(u.work==='on'?'selected':'')+'>شغالين في مصر</option><option value="ru" '+(u.work==='ru'?'selected':'')+'>شغالين من روسيا</option><option value="left" '+(u.work==='left'?'selected':'')+'>مبقوش شغالين</option></select>'+'<label class="chk small"><input type="checkbox" data-uc="allergy" '+(u.allergy?'checked':'')+'> عنده حساسية</label>'+
+    '<select data-uf="work" style="width:auto"><option value="">حالة العمل: الكل</option><option value="on" '+(u.work==='on'?'selected':'')+'>شغالين في مصر</option><option value="ru" '+(u.work==='ru'?'selected':'')+'>شغالين من روسيا</option><option value="left" '+(u.work==='left'?'selected':'')+'>مبقوش شغالين</option></select>'+'<label class="chk small"><input type="checkbox" data-uc="allergy" '+(u.allergy?'checked':'')+'> عنده حساسية</label>'+'<label class="chk small"><input type="checkbox" data-uc="care" '+(u.care?'checked':'')+'> فحص أو تأمين قرّب</label>'+
     (dupGroups().length?'<button class="chip '+(u.dups?'on':'')+'" data-act="pdups">ملفات مكررة ('+dupGroups().length+')</button>':'')+
     '<button class="btn pri" data-act="patient-new">＋ مريض جديد</button><button class="btn" data-act="p-bulk">⇄ تحديث جماعي</button>'+(hrAdmin()?'<button class="btn" data-act="hr-sync">📋 ملف الـ HR</button>':'')+'<button class="btn" data-act="csv-patients">⬇ Excel</button>'+
   '</div><div class="muted small" style="margin-top:8px">'+cnt(list.length,'مريض',['patient','patients'],['пациент','пациента','пациентов'])+'</div></div></div>';
@@ -2747,7 +2752,7 @@ PAGES.patient=function(){
   h+='<div class="card"><div class="bd"><div class="pf-head"><div class="pf-av">'+esc(initials(p.name))+'</div><div style="flex:1;min-width:220px"><div class="pf-name">'+dv(p.name)+hrBadge(p)+(p.nameRu?' <span class="muted" style="font-size:14px;font-weight:400">'+esc(p.nameRu)+'</span>':'')+'</div>'+
     '<div class="pf-meta"><span class="mc">'+esc(p.id)+'</span><span>'+(p.empId?'رقم الموظف: <b class="ltr">'+esc(p.empId)+'</b>':noEmp())+'</span><span>'+esc(AR.ptype[p.type]||p.type)+'</span>'+(p.job?'<span>'+esc(p.job)+'</span>':'')+(p.dept?'<span>القسم: <b>'+esc(p.dept)+'</b></span>':'')+'<span>السن: <b>'+(age!==''?age:'—')+'</b></span>'+(p.phone?'<span class="ltr">'+esc(p.phone)+'</span>':'')+'<span>'+insBadge(p.empId?p.insurance:'No Employee ID')+'</span></div></div>'+
     '<div class="row no-print"><button class="btn pri" data-act="visit-for" data-id="'+id+'">＋ حالة جديدة</button><button class="btn" data-act="patient-edit" data-id="'+id+'">تعديل</button><button class="btn" data-act="patient-merge" data-id="'+id+'">دمج ملف مكرر</button><button class="btn" data-act="print">🖨</button></div></div>'+
-    (p.allergy?'<div class="alert r" style="margin-top:12px">⚠ حساسية: '+esc(p.allergy)+'</div>':'')+(p.notes?'<div class="alert b" style="margin-top:12px">'+dv(p.notes)+'</div>':'')+'</div></div>';
+    (p.allergy?'<div class="alert r" style="margin-top:12px">⚠ حساسية: '+esc(p.allergy)+'</div>':'')+careProfile(p)+(p.notes?'<div class="alert b" style="margin-top:12px">'+dv(p.notes)+'</div>':'')+'</div></div>';
   h+='<div class="grid g5" style="margin-top:14px;grid-template-columns:repeat(5,minmax(0,1fr))">'+kpi('زيارات',act.length)+kpi('زيارات الأرشيف',S.archive?arch.length:'…')+kpi('أيام إجازة مرضية',sickDays)+kpi('تحويل / إسعاف',refs)+kpi('آخر زيارة',last?fd(last):'—')+'</div>';
   // timeline
   var ev=cur.map(function(v){ var k=v.status==='Cancelled'?'n':(v.ambulance==='Yes'||v.vitals==='Critical'?'r':(v.hospitalReferral==='Yes'?'b':(v.workStatus==='Sick Leave'?'a':'g'))); return {date:v.date,id:v.id,k:k,v:v}; })
@@ -4654,6 +4659,41 @@ function OFW(){ return '<span data-en="of" data-ru="из">من</span>'; }
   add("إفادة إجازة مرضية —","Sick-leave certificate —","Справка о больничном —");
   add("فيه تحديث جديد للسيستم","A new version is ready","Доступна новая версия");
   add("حدّث دلوقتي","Update now","Обновить");
+  add("سكر، ضغط، ربو… سيبها فاضية لو مفيش","Diabetes, hypertension, asthma… leave empty if none","Диабет, гипертония, астма… оставьте пустым, если нет");
+  add("اسم الدوا والجرعة","Medicine name and dose","Название лекарства и доза");
+  add("🩺 فحص دوري فات","🩺 Periodic exam overdue","🩺 Медосмотр просрочен");
+  add("🩺 فحص دوري قرّب","🩺 Periodic exam due soon","🩺 Скоро медосмотр");
+  add("🛡 التأمين انتهى","🛡 Insurance expired","🛡 Страховка истекла");
+  add("🛡 تجديد التأمين قرّب","🛡 Insurance renewal due soon","🛡 Скоро продление страховки");
+  add("أمراض مزمنة:","Chronic diseases:","Хронические заболевания:");
+  add("علاج مستمر:","Regular medication:","Постоянные лекарства:");
+  add("🩺 الفحص الدوري ميعاده","🩺 Periodic exam is due on","🩺 Медосмотр назначен на");
+  add("🛡 التأمين الصحي بينتهي","🛡 Health insurance ends on","🛡 Медстраховка заканчивается");
+  add("تاريخ التعيين","Hire date","Дата приёма");
+  add("الفحص الدوري الجاي","Next periodic exam","Следующий медосмотр");
+  add("شركة التأمين الصحي","Health insurance company","Страховая компания");
+  add("رقم كارت التأمين","Insurance card number","Номер страховой карты");
+  add("التأمين سارٍ لحد","Insurance valid until","Страховка действует до");
+  add("كارت التأمين","Insurance card","Страховая карта");
+  add("💳 افتح صورة الكارت","💳 Open the card photo","💳 Открыть фото карты");
+  add("ملفات في مستشفيات خارجية","Files at outside hospitals","Карты во внешних больницах");
+  add("التاريخ المرضي","Medical history","Анамнез");
+  add("أمراض مزمنة","Chronic diseases","Хронические заболевания");
+  add("علاج بياخده باستمرار","Regular medication","Постоянно принимаемые лекарства");
+  add("التوظيف والفحص الدوري","Employment and periodic exam","Работа и медосмотр");
+  add("ميعاد الفحص الدوري الجاي","Next periodic exam date","Дата следующего медосмотра");
+  add("التأمين الصحي","Health insurance","Медицинская страховка");
+  add("شركة التأمين","Insurance company","Страховая компания");
+  add("رقم الكارت","Card number","Номер карты");
+  add("التأمين سارٍ لحد (ميعاد التجديد)","Insurance valid until (renewal date)","Страховка действует до (дата продления)");
+  add("صورة الكارت","Card photo","Фото карты");
+  add("💳 ارفع صورة الكارت","💳 Upload the card photo","💳 Загрузить фото карты");
+  add("كل مستشفى في سطر: اسم المستشفى — رقم الملف","One hospital per line: hospital name — file number","По одной больнице в строке: название — номер карты");
+  add("🩺 تذكير الفحص الدوري وتجديد التأمين الصحي","🩺 Periodic exam and insurance renewal reminders","🩺 Напоминания о медосмотре и продлении страховки");
+  add("لما ميعاد الفحص الدوري أو تجديد التأمين لحد من الموظفين يقرّب، بيتبعت إيميل واحد في اليوم (الساعة 8 الصبح) فيه أساميهم، وبتظهر علامة جنب اسم كل واحد فيهم. المواعيد بتتسجل من ملف كل موظف.","When an employee's periodic exam or insurance renewal is near, one email a day (8 a.m.) lists the names, and a mark appears beside each name. Dates are entered on each person's file.","Когда у сотрудника приближается медосмотр или продление страховки, раз в день (в 8 утра) отправляется письмо со списком, а рядом с именем появляется отметка. Даты вводятся в карточке сотрудника.");
+  add("التذكير قبل الميعاد بكام يوم","Remind how many days before","За сколько дней напоминать");
+  add("ابعت تجربة دلوقتي","Send a test now","Отправить тест");
+  add("فحص أو تأمين قرّب","Exam or insurance due","Скоро осмотр или страховка");
   add("أول الاسم بس","start of the name only","только начало имени");
   add("مبقاش شغال","Left the company","Уволен");
   add("في روسيا","In Russia","В России");
@@ -5550,6 +5590,7 @@ function autoTab(){
     '<label class="chk"><input type="checkbox" id="au_b" '+on('backupOn')+'> شغّل النسخة الاحتياطية كل ليلة</label><div class="grid g2" style="margin-top:10px">'+fld('الإيميلات اللي النسخ تتشارك معاها','<input type="text" id="au_be" class="ltr" value="'+esc(st.backupEmails||'')+'" placeholder="backup@company.com">')+fld('احتفظ بآخر كام نسخة','<input type="number" id="au_k" min="3" max="60" value="'+esc(st.backupKeep||14)+'">')+'</div>'+
     (st.lastBackup?'<div class="small muted" style="margin-top:8px">آخر نسخة: '+esc(st.lastBackup)+'</div>':'')+(st.backupFolderId?'<div class="small" style="margin-top:6px"><a href="https://drive.google.com/drive/folders/'+esc(st.backupFolderId)+'" target="_blank" rel="noopener">فولدر النسخ ↗</a></div>':'')+
     '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="auto-test" data-k="backup">اعمل نسخة دلوقتي</button></div></div></div>';
+  h+=careCfgHtml(st);
   h+='<div class="card" style="margin-bottom:14px"><div class="hd"><h3>🪪 تذكير تصاريح دخول الموقع</h3></div><div class="bd"><p class="muted small" style="margin-top:0">لما تصريح حد من الفريق يقرّب يخلص، بيتبعت إيميل للإيميلات دي ومعاه صورة التصريح والبطاقة، وبيظهرلهم تنبيه في لوحة المتابعة لما يدخلوا السيستم.</p><div class="grid g2">'+
     fld('الإيميلات اللي يتبعتلها التذكير (افصل بفاصلة)','<input type="text" id="pm_e" class="ltr" value="'+esc(st.permitEmails||'')+'" placeholder="hr@company.com, security@company.com">')+fld('التذكير قبل الانتهاء بكام يوم','<input type="number" id="pm_d" min="1" max="180" value="'+esc(st.permitDays||30)+'">')+'</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn pri" data-act="permit-cfg-save">حفظ</button></div></div></div>';
@@ -6537,6 +6578,58 @@ ACTIONS['hr-rep']=function(el){ hrShowReport(el.dataset.id); };
   var d2=drawTestsPool; drawTestsPool=function(o){ return onSite(d2(o)); };
 })();
 function hrFormRead(o){ var w=mval('p_work'); if(w){ o.status=w==='left'?'Left':'Active'; o.site=w==='ru'?'Russia':''; } return o; }
+
+/* ---------- Staff health follow-up ----------
+   On each person's file: hire date, next periodic exam, health insurance (company, card number, expiry, photo of the card), file numbers at
+   outside hospitals, chronic diseases and regular medicines. The last two show with the allergy while a case is being recorded.
+   A mark beside the name says an exam or an insurance renewal is near or late; a daily email goes to the addresses in Settings (server: sendCareReminders_). */
+function careDays(){ return Number(setg('careDays'))||30; }
+function careState(p){ var out=[], t=today(), lim=addDays(t,careDays()); if(!p||p.status==='Left'||p.status==='Merged') return out;
+  if(p.examDue&&p.examDue<=lim) out.push({k:'E',late:p.examDue<t,date:p.examDue});
+  if(p.insExpiry&&p.insExpiry<=lim) out.push({k:'I',late:p.insExpiry<t,date:p.insExpiry});
+  return out; }
+function careBadge(p){ return careState(p).map(function(c){ return ' <span class="pill care-'+(c.late?'late':'due')+'" title="'+esc(fd(c.date))+'">'+(c.k==='E'?(c.late?'🩺 فحص دوري فات':'🩺 فحص دوري قرّب'):(c.late?'🛡 التأمين انتهى':'🛡 تجديد التأمين قرّب'))+'</span>'; }).join(''); }
+function careAlerts(p){ if(!p) return ''; var h='';
+  if(p.chronic) h+='<div class="alert a">🫀 <b>أمراض مزمنة:</b> '+esc(p.chronic)+'</div>';
+  if(p.regMeds) h+='<div class="alert b">💊 <b>علاج مستمر:</b> '+esc(p.regMeds)+'</div>';
+  careState(p).forEach(function(c){ h+='<div class="alert '+(c.late?'r':'a')+'">'+(c.k==='E'?'🩺 الفحص الدوري ميعاده ':'🛡 التأمين الصحي بينتهي ')+'<b class="ltr">'+esc(fd(c.date))+'</b></div>'; });
+  return h; }
+function careExt(p){ return String(p.extFiles||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean); }
+function careProfile(p){
+  var kv=function(k,v){ return v?'<div><span class="muted small">'+k+'</span><div>'+v+'</div></div>':''; }, ext=careExt(p);
+  var a=kv('تاريخ التعيين',p.hireDate?'<span class="ltr">'+esc(fd(p.hireDate))+'</span>':'')+kv('الجنسية',esc(p.citizenship))+kv('الفحص الدوري الجاي',p.examDue?'<span class="ltr">'+esc(fd(p.examDue))+'</span>':'');
+  var b=kv('شركة التأمين الصحي',esc(p.insCompany))+kv('رقم كارت التأمين',p.insCardNo?'<span class="ltr">'+esc(p.insCardNo)+'</span>':'')+kv('التأمين سارٍ لحد',p.insExpiry?'<span class="ltr">'+esc(fd(p.insExpiry))+'</span>':'')+(p.insCard?'<div><span class="muted small">كارت التأمين</span><div><button class="btn sm" data-act="file-open" data-url="'+esc(p.insCard)+'">💳 افتح صورة الكارت</button></div></div>':'');
+  var c=ext.length?'<div style="grid-column:1/-1"><span class="muted small">ملفات في مستشفيات خارجية</span>'+ext.map(function(l){ return '<div>🏥 '+esc(l)+'</div>'; }).join('')+'</div>':'';
+  var alerts=(p.chronic?'<div class="alert a" style="margin-top:12px">🫀 <b>أمراض مزمنة:</b> '+esc(p.chronic)+'</div>':'')+(p.regMeds?'<div class="alert b" style="margin-top:12px">💊 <b>علاج مستمر:</b> '+esc(p.regMeds)+'</div>':'');
+  return alerts+((a||b||c)?'<div class="care-kv">'+a+b+c+'</div>':''); }
+function careFormHtml(p){ p=p||{};
+  return '<h4 class="care-h">التاريخ المرضي</h4><div class="grid g2">'+
+      fld('أمراض مزمنة','<input type="text" id="p_chronic" value="'+esc(p.chronic)+'" placeholder="سكر، ضغط، ربو… سيبها فاضية لو مفيش">')+
+      fld('علاج بياخده باستمرار','<input type="text" id="p_regMeds" value="'+esc(p.regMeds)+'" placeholder="اسم الدوا والجرعة">')+'</div>'+
+    '<h4 class="care-h">التوظيف والفحص الدوري</h4><div class="grid g2">'+
+      fld('تاريخ التعيين','<input type="date" id="p_hire" value="'+esc(p.hireDate)+'">')+
+      fld('ميعاد الفحص الدوري الجاي','<input type="date" id="p_exam" value="'+esc(p.examDue)+'">')+'</div>'+
+    '<h4 class="care-h">التأمين الصحي</h4><div class="grid g2">'+
+      fld('شركة التأمين','<input type="text" id="p_insCo" value="'+esc(p.insCompany)+'" list="insCoL" placeholder="NextCare"><datalist id="insCoL">'+uniq(['NextCare'].concat(S.data.patients.map(function(x){ return String(x.insCompany||'').trim(); }))).filter(Boolean).map(function(x){ return '<option value="'+esc(x)+'">'; }).join('')+'</datalist>')+
+      fld('رقم الكارت','<input type="text" id="p_insNo" value="'+esc(p.insCardNo)+'" class="ltr">')+
+      fld('التأمين سارٍ لحد (ميعاد التجديد)','<input type="date" id="p_insExp" value="'+esc(p.insExpiry)+'">')+
+      fld('صورة الكارت','<input type="hidden" id="p_insCard" value="'+esc(p.insCard)+'"><div class="row" style="gap:8px"><button class="btn sm" type="button" data-act="care-up">💳 ارفع صورة الكارت</button><span class="small" id="p_insCard_s">'+(p.insCard?'✅ مرفوعة':'')+'</span></div>')+'</div>'+
+    '<h4 class="care-h">ملفات في مستشفيات خارجية</h4>'+fld('كل مستشفى في سطر: اسم المستشفى — رقم الملف','<textarea id="p_ext" rows="2" placeholder="السعودي الألماني — 123456">'+esc(p.extFiles)+'</textarea>'); }
+function careFormRead(o){ if(!$('#p_chronic')) return o; o.chronic=mval('p_chronic'); o.regMeds=mval('p_regMeds'); o.hireDate=mval('p_hire'); o.examDue=mval('p_exam'); o.insCompany=mval('p_insCo'); o.insCardNo=mval('p_insNo'); o.insExpiry=mval('p_insExp'); o.insCard=mval('p_insCard'); o.extFiles=String(($('#p_ext')||{}).value||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean).join('\n'); return o; }
+ACTIONS['care-up']=function(el){ pickFile('image/*,application/pdf',function(f){ var st=$('#p_insCard_s'); if(st) st.textContent=trText('جاري الرفع…'); el.disabled=true;
+  uploadAny(f,{patient:(mval('p_name')||'patient')+' — insurance card'}).then(function(r){ $('#p_insCard').value=r.url; if(st) st.textContent='✅ '+trText('اترفعت'); el.disabled=false; }).catch(function(e){ el.disabled=false; if(st) st.textContent=''; mErr(errMsg(e)); }); }); };
+function careCfgHtml(st){ if(!hrAdmin()) return '';
+  return '<div class="card" style="margin-bottom:14px"><div class="hd"><h3>🩺 تذكير الفحص الدوري وتجديد التأمين الصحي</h3></div><div class="bd"><p class="muted small" style="margin-top:0">لما ميعاد الفحص الدوري أو تجديد التأمين لحد من الموظفين يقرّب، بيتبعت إيميل واحد في اليوم (الساعة 8 الصبح) فيه أساميهم، وبتظهر علامة جنب اسم كل واحد فيهم. المواعيد بتتسجل من ملف كل موظف.</p><div class="grid g2">'+
+    fld('الإيميلات اللي يتبعتلها التذكير (افصل بفاصلة)','<input type="text" id="cr_e" class="ltr" value="'+esc(st.careEmails||'')+'" placeholder="hr@company.com">')+fld('التذكير قبل الميعاد بكام يوم','<input type="number" id="cr_d" min="1" max="180" value="'+esc(st.careDays||'30')+'">')+
+    '</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn pri" data-act="care-cfg-save">حفظ</button><button class="btn" data-act="care-test">ابعت تجربة دلوقتي</button></div></div></div>'; }
+ACTIONS['care-cfg-save']=function(){ call('api_saveSettings',{careEmails:mval('cr_e'),careDays:mval('cr_d')||'30'}).then(function(r){ S.data.settings.careEmails=r.careEmails; S.data.settings.careDays=r.careDays; toast('اتحفظ ✅'); render(); }).catch(function(e){ toast(errMsg(e),true); }); };
+ACTIONS['care-test']=function(){ call('api_careTest').then(function(r){ toast(r.msg||''); }).catch(function(e){ toast(errMsg(e),true); }); };
+(function(){
+  var hb=hrBadge; hrBadge=function(p){ return hb(p)+careBadge(p); };
+  var pf=patientForm; patientForm=function(p){ return pf(p)+careFormHtml(p); };
+  var hf=hrFormRead; hrFormRead=function(o){ return careFormRead(hf(o)); };
+  var fp=filteredPatients; filteredPatients=function(){ var l=fp(); return S.ui.patients.care?l.filter(function(p){ return careState(p).length; }):l; };
+})();
 /* Exams in the viewer's language: the exam's own stored English/Russian copy comes first
    (hand-written for the ready-made exams, automatic for exams the clinic writes), then the older ways. */
 (function(){
