@@ -1,5 +1,5 @@
 // MEDCALL — keeps the whole app on the device so it opens instantly; updates arrive in the background.
-var CACHE='medcall-home-app-n41';
+var CACHE='medcall-home-app-n42';
 var SHELL=['./','manifest.webmanifest','logo.png','icon-192.png','icon-512.png','favicon.png'];
 self.addEventListener('install',function(e){ e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(SHELL.map(function(u){ return new Request(u,{cache:'reload'}); })); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener('activate',function(e){ e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k!==CACHE&&k.indexOf('medcall-home')===0||/shell/.test(k)&&k!==CACHE; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
