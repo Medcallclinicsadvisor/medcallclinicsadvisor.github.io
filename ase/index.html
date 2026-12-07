@@ -28,11 +28,11 @@ window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); w
   if(window.google&&window.google.script) return;
   function post(f,a){
     // a request that gets no answer in 90 seconds is given up; the app then repeats it with the same request id, so nothing is saved twice
-    var ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} },90000):0;
+    var fn0=f==='api_rpc'&&a&&a[2]?a[2]:f, slow=/archive|hqArchive|dailyReport|Backup|backup|Send|translate|import|hrApply/i.test(String(fn0)), ac=window.AbortController?new AbortController():null, tm=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} },slow?330000:90000):0;
     return fetch(MC_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({f:f,a:a}),redirect:'follow',signal:ac?ac.signal:undefined})
       .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
       .then(function(j){ clearTimeout(tm); if(j&&j.e!==undefined){ var er=new Error(j.e); er.message=j.e; throw er; } return j?j.r:null; },
-            function(e){ clearTimeout(tm); var er=new Error(!navigator.onLine?'مفيش إنترنت دلوقتي — اتأكد من الاتصال وجرّب تاني.':'مقدرتش أوصل للسيرفر، جرّب تاني.'); er.net=true; throw er; });
+            function(e){ clearTimeout(tm); if(e&&e.name==='AbortError'&&navigator.onLine){ var ab=new Error('السيرفر لسه شغال على الطلب ده — استنى دقيقة وبعدين شوف النتيجة قبل ما تعيده.'); ab.net=true; throw ab; } var er=new Error(!navigator.onLine?'مفيش إنترنت دلوقتي — اتأكد من الاتصال وجرّب تاني.':'مقدرتش أوصل للسيرفر، جرّب تاني.'); er.net=true; throw er; });
   }
   window.mcPost=post;
   function runner(){
@@ -7011,10 +7011,10 @@ window.addEventListener('beforeunload',function(){ saveDraft(); });
   function apply(){ pending=false; S._noAnim=true; var y=window.scrollY; load(true).then(function(){ S._noAnim=false; window.scrollTo(0,y); }); }
   setInterval(function(){
     if(!S.data||document.hidden) return;
-    if(pending){ if(S.page!=='visit'&&!MODAL) apply(); else commRefresh(false); return; }
+    if(pending){ if(!(S.page==='visit'&&S.form&&S.form.dirty)&&!MODAL) apply(); else commRefresh(false); return; }
     var onStamp=function(st){
       if(stamp===null||sCid!==CID){ stamp=st; sCid=CID; return; }
-      if(st!==stamp){ stamp=st; if(S.page==='visit'||MODAL){ pending=true; $('#syncBox').textContent='فيه تحديثات جديدة هتظهر لما تخلص'; } else apply(); }
+      if(st!==stamp){ stamp=st; if((S.page==='visit'&&S.form&&S.form.dirty)||MODAL){ pending=true; $('#syncBox').textContent='فيه تحديثات جديدة هتظهر لما تخلص'; } else apply(); }
     };
     var r=google.script.run.withSuccessHandler(function(st){ pollOk(); onStamp(tickTake(st)); }).withFailureHandler(pollFail);
     var cs=tickSince(); if(SESS&&SESS.t) r.api_rpc(SESS.t,null,'api_tick',[cs],CID); else r.api_tick(cs);
@@ -13269,6 +13269,38 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&MODAL&&MOD
 (function(){ var e0=errMsg; errMsg=function(e){ var m=String(e&&e.message||e); if(/^(Error: )?PERM: ملفات التصاريح/.test(m)) return ML('ملفات التصاريح والبطاقات للمسؤول بس.','Permit and ID files are for admins only.','Файлы пропусков и удостоверений — только для администратора.'); return e0(e); }; })();
 try{ Object.assign(I18N.en,{'فيه بيانات مكتوبة — اقفل من زرار الإلغاء أو ✕ لو عايز تسيبها':'You have typed data — use Cancel or ✕ to leave it','أمان: حد عمل رقم سري للشيفت لأول مرة، أو رقم اتقفل':'Security: a shift PIN was set for the first time, or a PIN was locked'});
   Object.assign(I18N.ru,{'فيه بيانات مكتوبة — اقفل من زرار الإلغاء أو ✕ لو عايز تسيبها':'Есть введённые данные — закройте кнопкой «Отмена» или ✕','أمان: حد عمل رقم سري للشيفت لأول مرة، أو رقم اتقفل':'Безопасность: впервые задан PIN смены или PIN заблокирован'}); }catch(e){}
+
+/* ============================================================
+   v98: December audit, batch 4, app side
+   ============================================================ */
+/* A14: an edit sends the record as this screen saw it; the server refuses it if someone changed it meanwhile */
+(function(){ var c1=call; var T={api_saveInjury:'injuries',api_saveDrugTest:'drugTests',api_saveItem:'items',api_saveStaff:'staff'};
+  call=function(fn,a1){
+    if(T[fn]&&a1&&typeof a1==='object'&&a1.id&&!a1._orig&&S.data){ var L=S.data[T[fn]]||[], r=L.filter(function(x){ return x.id===a1.id; })[0];
+      if(r){ var o={}; Object.keys(r).forEach(function(k){ if(!/^(has|_)/.test(k)&&typeof r[k]!=='object') o[k]=r[k]; }); a1._orig=o; } }
+    return c1.apply(this,arguments);
+  }; })();
+/* the same person's initials everywhere (the "Dr." prefix is not an initial) */
+function initials(nm){ var w=String(nm||'?').replace(/^(د\.?|دكتور|dr\.?)\s+/i,'').trim().split(/\s+/); return ((w[0]||'')[0]||'?').toUpperCase()+(w.length>1?((w[w.length-1]||'')[0]||'').toUpperCase():''); }
+/* messages */
+(function(){ var e0=errMsg; errMsg=function(e){ var m=String(e&&e.message||e); if(/^(Error: )?CLOSED:/.test(m)) return '🔒 '+trText(m.replace(/^(Error: )?CLOSED:\s*/,'')); return e0(e); }; })();
+
+/* B2.13: system health card for the admin, on the dashboard */
+var HEALTH={d:null,at:0,busy:false};
+function healthLoad(force){ if(HEALTH.busy||!S.data||S.data.user.role!=='admin') return; if(!force&&HEALTH.d&&Date.now()-HEALTH.at<600000) return;
+  HEALTH.busy=true; call('api_health').then(function(r){ HEALTH.d=r; HEALTH.at=Date.now(); HEALTH.busy=false; if(S.page==='dashboard') render(); }).catch(function(){ HEALTH.busy=false; }); }
+function healthHtml(){
+  var d=HEALTH.d; if(!d) return '';
+  var ic={ok:'✅',bad:'⛔',warn:'⚠️',wait:'⏳',off:'⚪'}, bad=d.checks.filter(function(c){ return c.st==='bad'||c.st==='warn'; }).length;
+  return '<div class="card" style="margin-top:14px"><div class="hd"><h3>🩺 '+esc(trText('صحة السيستم'))+(bad?' <span class="badge r">'+bad+'</span>':' <span class="badge g">'+esc(trText('كله تمام'))+'</span>')+'</h3><button class="btn sm" data-act="health-re">↻</button></div><div class="bd tight"><table class="t">'+
+    d.checks.map(function(c){ return '<tr><td style="width:32px;text-align:center">'+ic[c.st]+'</td><td><b>'+esc(trText(c.label))+'</b>'+(c.hint?'<div class="muted small">'+esc(trText(c.hint))+'</div>':'')+'</td><td class="ltr notr" style="text-align:end">'+esc(c.val)+'</td></tr>'; }).join('')+'</table></div></div>';
+}
+ACTIONS['health-re']=function(){ healthLoad(true); };
+(function(){ var p0=PAGES.dashboard; if(!p0) return; PAGES.dashboard=function(){ var h=p0.apply(this,arguments); try{ if(S.data&&S.data.user.role==='admin'&&S.mode!=='mgmt'){ healthLoad(false); h+=healthHtml(); } }catch(e){} return h; }; })();
+try{ Object.assign(I18N.en,{'صحة السيستم':'System health','كله تمام':'All good','المهام التلقائية':'Scheduled jobs','آخر تشغيل للمهام كل ساعة':'Last hourly run','التقرير اليومي':'Daily report','النسخة الاحتياطية':'Backup','إرسال تقارير الشهر':'Monthly reports e-mail','أخطاء ظهرت للمستخدمين (24 ساعة)':'Errors seen by users (24 h)','الإيميلات الباقية النهارده':'E-mails left today','أجهزة الإشعارات':'Notification devices','آخر جرد معتمد':'Last approved count',
+  'لو ناقصة: الإعدادات ← التشغيل التلقائي ← حفظ':'If missing: Settings → Automation → Save','مقفول أو مفيش إيميل':'Off or no e-mail','مقفولة':'Off','الأجهزة دي محتاجة تفعيل الإشعارات تاني':'These devices need notifications turned on again'});
+  Object.assign(I18N.ru,{'صحة السيستم':'Состояние системы','كله تمام':'Всё в порядке','المهام التلقائية':'Плановые задачи','آخر تشغيل للمهام كل ساعة':'Последний почасовой запуск','التقرير اليومي':'Ежедневный отчёт','النسخة الاحتياطية':'Резервная копия','إرسال تقارير الشهر':'Отправка месячных отчётов','أخطاء ظهرت للمستخدمين (24 ساعة)':'Ошибки у пользователей (24 ч)','الإيميلات الباقية النهارده':'Осталось писем сегодня','أجهزة الإشعارات':'Устройства уведомлений','آخر جرد معتمد':'Последняя утверждённая инвентаризация',
+  'لو ناقصة: الإعدادات ← التشغيل التلقائي ← حفظ':'Если нет: Настройки → Автоматизация → Сохранить','مقفول أو مفيش إيميل':'Выключено или нет e-mail','مقفولة':'Выключено','الأجهزة دي محتاجة تفعيل الإشعارات تاني':'На этих устройствах нужно снова включить уведомления'}); }catch(e){}
 
 S.duty=dutyLoad();
 try{ google.script.url.getLocation(function(loc){ var v=loc&&loc.parameter&&loc.parameter.v, pv=loc&&loc.parameter&&loc.parameter.preview; if(v==='mgmt'||v==='team') S.urlMode=v; if(window.MC_HQ||(loc&&loc.parameter&&loc.parameter.page==='clinics')) S.startHq=1; if(pv==='login'){ S.preview=1; loginScreen(); return; } if(pv==='entry') S.preview=2; load(); }); }catch(e){ load(); }
