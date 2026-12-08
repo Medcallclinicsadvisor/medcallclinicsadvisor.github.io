@@ -12592,7 +12592,8 @@ function dtCtx(x){
 }
 function dtSentences(x,c){
   var l=vdL(), b=function(t){ return '<b>'+esc(t)+'</b>'; }, d=b(vdDate(x.date)), sub=b(x.substance||dt('Not specified')), clin=esc(setg('clinicName')||'MEDCALL');
-  var v=c.v, inj=c.inj, out=[];
+  // owner 8 Dec: the statement holds the result only (no complaint, diagnosis or injury text)
+  var v=null, inj=null, out=[];
   var cx=function(t){ return '<span dir="auto">'+esc(t)+'</span>'; };
   if(inj){
     var what=[injL(inj.injuryType),injL(inj.bodyPart)].filter(Boolean).join(' — ');
