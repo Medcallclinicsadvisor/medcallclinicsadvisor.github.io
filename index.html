@@ -2523,7 +2523,7 @@ function noEmp(){ return '<span class="muted small noemp">بدون رقم موظ
 function patientCard(pid){
   var p=D.pById[pid]; if(!p) return '<div class="empty" style="padding:20px">اختار المريض من البحث</div>';
   var vs=(D.visitsByP[p.id]||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
-  var mk=mkey(S.form?rDayC({date:S.form.visit.date,timeIn:S.form.visit.timeIn||nowTime()}):ctoday());
+  var mk=mkey(S.form?rDayC({date:S.form.visit.date,timeIn:s1FormTime()}):ctoday());
   var thisMonth=vs.filter(function(v){return mkey(vDay(v))===mk && (!S.form||v.id!==S.form.visit.id);}).length;
   var last=vs.filter(function(v){return !S.form||v.id!==S.form.visit.id;})[0];
   var leave=D.leaves.filter(function(l){return l.v.patientId===p.id&&l.status!=='back';})[0];
@@ -6546,8 +6546,8 @@ function wkCountsHtml(pp){ var c=wkCounts(pp); return '<span class="dl g">'+c.Ne
 function wkSaveLocal(r){ var L=S.data.draws=S.data.draws||[], i=L.findIndex(function(x){ return x.id===r.draw.id; }); if(i>=0) L[i]=r.draw; else L.push(r.draw);
   var T=S.data.drugTests; T=T.filter(function(t){ return r.removed.indexOf(t.id)<0; });
   r.tests.forEach(function(t){ var k=T.findIndex(function(x){ return x.id===t.id; }); if(k>=0) T[k]=t; else T.push(t); }); S.data.drugTests=T; if(window.derive) try{ derive(); }catch(e){} }
-function wkCard(){
-  var t=today(), ws=wkOf(t), we=addDays(ws,6), cur=wkDraws().filter(function(d){ return d.week===ws; }).sort(function(a,b){ return a.id<b.id?1:-1; });
+function wkCard(){   // vNEXT S1: the week of the running clinic day (08:00 → 08:00): Saturday 00:00–08:00 is still the week that is ending
+  var t=typeof ctoday==='function'?ctoday():today(), ws=wkOf(t), we=addDays(ws,6), cur=wkDraws().filter(function(d){ return d.week===ws; }).sort(function(a,b){ return a.id<b.id?1:-1; });
   var h='<div class="card wk-card"><div class="hd"><h3>🗓 التحليل العشوائي الأسبوعي</h3><span class="muted small">الأسبوع: '+fd(ws)+' ← '+fd(we)+'</span></div><div class="bd">';
   if(cur.length){ h+=cur.map(function(d){ var pp=wkPeople(d), c=wkCounts(pp); return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><b class="ltr">'+esc(d.id)+'</b><span>'+fd(d.date)+'</span><span>'+pp.length+' عينة</span><span>'+wkCountsHtml(pp)+'</span><span class="sp"></span>'+
       (canWrite()?'<button class="btn sm'+(c['']?' pri':'')+'" data-act="wk-open" data-id="'+esc(d.id)+'">'+(c['']?'✏️ سجّل النتايج':'✏️ تعديل')+'</button>':'')+'<button class="btn sm" data-act="wk-print" data-id="'+esc(d.id)+'">🖨 طباعة</button>'+(canWrite()&&S.data.user&&S.data.user.role==='admin'?'<button class="btn sm danger" data-act="draw-del" data-id="'+esc(d.id)+'" title="مسح السحب">🗑 مسح</button>':'')+'</div>'; }).join('');
@@ -17295,6 +17295,48 @@ function g9TranslitRank(q,list){
     var sc=0; qs.forEach(function(x){ var m=99; ws.forEach(function(y){ m=Math.min(m,g9Dist(x,y)); }); sc+=m; }); return {p:p,sc:sc,i:i}; })
     .sort(function(a,b){ return a.sc-b.sc||a.i-b.i; }).map(function(x){ return x.p; });
 }
+
+/* ============================================================
+   vNEXT S1 (owner decision, 10 Dec 2026): a record saved with no time gets its time from the system, so it lands on the right
+   clinic day (08:00 → 08:00). The page's half of src/s1_server.gs; the two use the same rule (s1Time here, s1Time_ there):
+     - something is typed as the time                     → sent as typed;
+     - a NEW record dated today, time emptied             → the time of saving;
+     - a NEW record with another date, time emptied       → sent without a time (it is on the date that was typed);
+     - an EDIT with the time emptied, date not changed    → the record's own time (an emptied field does not move it to another day);
+     - an EDIT of a record that has no time (old records) → stays without a time.
+   A drug test or an injury that belongs to a case is on its case's clinic day and is left alone.
+   Applied where every save leaves the page (call), before the other save wrappers read the request; goes in after src/g9.js.
+   ============================================================ */
+function s1Has(t){ return /^\d{1,2}:\d{2}$/.test(String(t===null||t===undefined?'':t).trim().slice(0,5)); }   // a stored time rDayC can read
+function s1Time(typed,date,old,oldTime){
+  if(String(typed===null||typed===undefined?'':typed).trim()) return typed;   // something is typed: sent as it is
+  var d=String(date||'')||today();
+  if(!old) return d===today()?nowTime():typed;
+  return s1Has(oldTime)&&d===String(old.date||'')?String(oldTime):typed;
+}
+// the time the open case form will be saved with (the patient card counts the month by it)
+function s1FormTime(){ var v=S.form.visit, o=v.id?((D&&D.vById&&D.vById[v.id])||null):null; return v.id&&!o?v.timeIn:s1Time(v.timeIn,v.date,o,o&&o.timeIn); }
+(function(){ var c0=call; call=function(fn,a1){
+  try{
+    var show=function(sel,t){ var e=document.querySelector(sel); if(e&&!String(e.value||'').trim()) e.value=t; };
+    if(fn==='api_saveVisit'&&a1&&a1.visit&&typeof a1.visit==='object'){
+      var v=a1.visit, ov=v.id?((D&&D.vById&&D.vById[v.id])||null):null;
+      if(!v.id||ov){ var t=s1Time(v.timeIn,v.date,ov,ov&&ov.timeIn); if(t!==v.timeIn){ v.timeIn=t; if(S.form&&S.form.visit===v) show('[data-f="timeIn"]',t); } }
+    } else if(fn==='api_saveDrugTest'&&a1&&typeof a1==='object'){
+      var ot=a1.id?((S.data&&S.data.drugTests)||[]).filter(function(x){ return x.id===a1.id; })[0]||null:null;
+      if(ot?!ot.visitId:!a1.id){
+        // the single-test form's sample time is read from its field further in (dt_col, when the form has the details block)
+        var el=document.getElementById('dt_reason')?document.getElementById('dt_col'):null, typed=el?String(el.value||'').trim():a1.collectedAt;
+        var c=s1Time(typed,a1.date,ot,ot&&ot.collectedAt);
+        if(c!==typed){ a1.collectedAt=c; if(el) el.value=c; }
+      }
+    } else if(fn==='api_saveInjury'&&a1&&typeof a1==='object'){
+      var oi=a1.id?(injList().filter(function(x){ return x.id===a1.id; })[0]||null):null;
+      if((oi?!oi.visitId:!a1.id)&&!a1.visitId){ var ti=s1Time(a1.time,a1.date,oi,oi&&oi.time); if(ti!==a1.time){ a1.time=ti; show('#modal #ij_t',ti); } }
+    }
+  }catch(e){ console.error(e); }
+  return c0.apply(this,arguments);
+}; })();
 
 S.duty=dutyLoad();
 try{ google.script.url.getLocation(function(loc){ var v=loc&&loc.parameter&&loc.parameter.v, pv=loc&&loc.parameter&&loc.parameter.preview; if(v==='mgmt'||v==='team') S.urlMode=v; if(window.MC_HQ||(loc&&loc.parameter&&loc.parameter.page==='clinics')) S.startHq=1; if(pv==='login'){ S.preview=1; loginScreen(); return; } if(pv==='entry') S.preview=2; load(); }); }catch(e){ load(); }
