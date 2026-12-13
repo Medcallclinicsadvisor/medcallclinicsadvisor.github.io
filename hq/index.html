@@ -2780,7 +2780,7 @@ function openVisit(id){
   var b='<div class="print-only" style="margin-bottom:10px"><b>'+esc((S.data.settings||{}).clinicName||'')+'</b></div>';
   if(v.status==='Cancelled') b+='<div class="alert r" style="margin-bottom:12px">الزيارة دي ملغاة'+(v.cancelReason?' — السبب: '+esc(v.cancelReason):'')+'</div>';
   b+='<div class="grid g2"><dl class="kv"><dt>المريض</dt><dd>'+dv(v.patientName)+' <span class="muted ltr">'+esc(v.patientId)+'</span></dd><dt>رقم الموظف</dt><dd class="ltr">'+(esc(v.empId)||noEmp())+'</dd><dt>السن</dt><dd>'+(v.age!==''?v.age:'—')+'</dd><dt>التأمين</dt><dd>'+insBadge(v.insurance)+'</dd>'+(p.allergy?'<dt>حساسية</dt><dd style="color:var(--red)">'+esc(p.allergy)+'</dd>':'')+'</dl>'+
-    '<dl class="kv"><dt>التاريخ</dt><dd>'+fd(v.date)+'</dd><dt>الوقت</dt><dd class="ltr">'+esc(v.timeIn||'—')+(v.timeOut?' → '+esc(v.timeOut):'')+'</dd><dt>الكود</dt><dd class="ltr">'+esc(v.id)+'</dd><dt>سجّلها</dt><dd>'+esc(userName(v.createdBy))+' <span class="muted small">'+esc(v.createdAt||'')+'</span></dd>'+(v.updatedBy?'<dt>آخر تعديل</dt><dd>'+esc(userName(v.updatedBy))+' <span class="muted small">'+esc(v.updatedAt)+'</span></dd>':'')+'</dl></div>';
+    '<dl class="kv"><dt>التاريخ</dt><dd>'+fd(v.date)+'</dd><dt>الوقت</dt><dd class="ltr">'+esc(v.timeIn||'—')+(v.timeOut?' → '+esc(v.timeOut):'')+'</dd><dt>الكود</dt><dd class="ltr">'+esc(v.id)+'</dd><dt>سجّلها</dt><dd>'+esc(userName(v.createdBy))+(cbAdmin()?' <button class="btn sm" data-act="case-by" data-id="'+esc(v.id)+'">✎ '+esc(cbML('تغيير','Change','Изменить'))+'</button>':'')+' <span class="muted small">'+esc(v.createdAt||'')+'</span></dd>'+(v.updatedBy?'<dt>آخر تعديل</dt><dd>'+esc(userName(v.updatedBy))+' <span class="muted small">'+esc(v.updatedAt)+'</span></dd>':'')+'</dl></div>';
   b+='<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">';
   b+='<dl class="kv">'+(v.complaint?'<dt>الشكوى</dt><dd>'+dv(v.complaint)+'</dd>':'')+'<dt>القسم</dt><dd>'+esc(v.system||'—')+'</dd><dt>التشخيص</dt><dd>'+dv(v.diagnosis)+(v.icd?' <span class="muted ltr">('+esc(v.icd)+')</span>':'')+'</dd>'+(v.notes?'<dt>العلاج</dt><dd style="white-space:pre-line">'+dv(v.notes)+'</dd>':'')+
     (vit.length?'<dt>العلامات الحيوية</dt><dd>'+vit.map(function(x){return x[0]+': <span class="ltr">'+esc(x[1])+'</span>';}).join(' · ')+' '+vitBadge(v.vitals)+(typeof vitSrcNote==='function'?vitSrcNote(v):'')+'</dd>':'')+
@@ -21325,6 +21325,52 @@ ACTIONS['mod-save']=function(){
 
 S.duty=dutyLoad();
 try{ google.script.url.getLocation(function(loc){ var v=loc&&loc.parameter&&loc.parameter.v, pv=loc&&loc.parameter&&loc.parameter.preview; if(v==='mgmt'||v==='team') S.urlMode=v; if(window.MC_HQ||(loc&&loc.parameter&&loc.parameter.page==='clinics')) S.startHq=1; if(pv==='login'){ S.preview=1; loginScreen(); return; } if(pv==='entry') S.preview=2; load(); }); }catch(e){ load(); }
+/* ==== v121 CASEBY: fix who recorded a case (admins), and say before saving whose name a new case goes under ==== */
+function cbML(a,e,r){ return typeof ML==='function'?ML(a,e,r):a; }
+function cbNames(){ return ((S.data&&S.data.staff)||[]).map(function(x){ return {n:String(x.name||'').trim(), off:x.status==='Inactive'}; }).filter(function(x){ return x.n; }).sort(function(a,b){ return (a.off?1:0)-(b.off?1:0)||a.n.localeCompare(b.n); }); }
+function cbSel(id,v){ return '<select id="'+id+'"><option value="">—</option>'+cbNames().map(function(x){ return '<option value="'+esc(x.n)+'"'+(x.n===v?' selected':'')+'>'+esc(x.n)+(x.off?' ('+cbML('موقوف','inactive','неактивен')+')':'')+'</option>'; }).join('')+'</select>'; }
+function cbWho(v){ var s=String((v&&v.createdBy)||''), k=s.indexOf(' · '); return k>=0?s.slice(k+3):''; }
+function cbFoot(){ return '<button class="btn" data-act="mclose">'+cbML('إلغاء','Cancel','Отмена')+'</button><button class="btn pri" data-act="m-ok">'+cbML('حفظ','Save','Сохранить')+'</button>'; }
+function cbApply(ids,name,reopen){
+  call('api_setCaseBy',ids,name).then(function(r){ var res=typeof r==='string'?JSON.parse(r):r;
+    (res.visits||[]).forEach(function(x){ (S.data.visits||[]).forEach(function(v){ if(v.id===x.id) v.createdBy=x.createdBy; }); });
+    closeModal(); toast(cbML('اتغير اللي سجّل','Recorder changed for','Изменено для')+' '+res.n+' '+cbML('حالة','case(s)','случ.')); render(); if(reopen&&typeof openVisit==='function'){ try{ openVisit(reopen); }catch(e){} }
+  }).catch(function(e){ mErr(errMsg(e)); });
+}
+function cbAdmin(){ return !!(S.data&&S.data.user&&S.data.user.role==='admin'&&S.mode!=='mgmt'&&(typeof canWrite!=='function'||canWrite())); }
+ACTIONS['case-by']=function(el){
+  var v=(S.data.visits||[]).filter(function(y){ return y.id===el.dataset.id; })[0]; if(!v||!cbAdmin()) return;
+  openModal({title:'👤 '+cbML('تغيير اللي سجّل الحالة','Change who recorded the case','Изменить, кто записал случай')+' '+v.id,
+    body:'<p class="muted">'+cbML('مسجّلة دلوقتي باسم:','Now recorded under:','Сейчас записан на:')+' <b class="notr" dir="auto">'+esc(cbWho(v)||userName(v.createdBy))+'</b></p>'+
+      fld(cbML('الاسم الصح','Correct person','Правильный сотрудник'),cbSel('cb_to',''))+
+      '<div class="muted small">'+cbML('التغيير بيتسجل في سجل المراجعة.','The change is kept in the audit log.','Изменение сохраняется в журнале аудита.')+'</div>',
+    footer:cbFoot(),
+    actions:{'m-ok':function(){ var to=mval('cb_to'); if(!to){ mErr(cbML('اختار الاسم.','Choose the name.','Выберите имя.')); return; } if(to===cbWho(v)){ mErr(cbML('الحالة متسجلة بالاسم ده فعلاً.','The case is already under this name.','Случай уже записан на этого сотрудника.')); return; } cbApply([v.id],to,v.id); }}});
+};
+ACTIONS['case-by-bulk']=function(){
+  if(!cbAdmin()) return;
+  var t=ctoday(), pad=function(s){ s=String(s||'').trim(); return /^\d:\d\d/.test(s)?'0'+s:s; };
+  var pick=function(){ var d1=mval('cb_d1'),t1=mval('cb_t1')||'00:00',d2=mval('cb_d2'),t2=mval('cb_t2')||'23:59',fr=mval('cb_from'); if(!d1||!d2||!fr) return [];
+    var a=d1+' '+pad(t1), b=d2+' '+pad(t2); return (S.data.visits||[]).filter(function(v){ var k=String(v.date)+' '+(pad(v.timeIn)||'00:00'); return k>=a&&k<=b&&cbWho(v)===fr; }); };
+  openModal({title:'👤 '+cbML('تصحيح اللي سجّل الحالات','Fix who recorded cases','Исправить, кто записал случаи'),
+    body:'<p class="muted" style="margin-top:0">'+cbML('اختار الفترة (بتاريخ ووقت الحالة) واللي الحالات متسجلة باسمه غلط، والاسم الصح.','Choose the period (by the case date and time), the name the cases are wrongly under, and the correct name.','Выберите период (по дате и времени случая), сотрудника, на которого случаи записаны ошибочно, и правильного сотрудника.')+'</p>'+
+      '<div class="grid g2">'+fld(cbML('من يوم','From date','С даты'),'<input type="date" id="cb_d1" value="'+t+'">')+fld(cbML('الساعة','Time','Время'),'<input type="time" id="cb_t1" value="00:00">')+
+      fld(cbML('لحد يوم','To date','По дату'),'<input type="date" id="cb_d2" value="'+t+'">')+fld(cbML('الساعة','Time','Время'),'<input type="time" id="cb_t2" value="23:59">')+
+      fld(cbML('متسجلة دلوقتي باسم','Now recorded under','Сейчас записаны на'),cbSel('cb_from',''))+fld(cbML('الاسم الصح','Correct person','Правильный сотрудник'),cbSel('cb_to',''))+'</div>'+
+      '<div id="cb_n" class="alert b" style="margin-top:8px">—</div><div class="muted small">'+cbML('التغيير بيتسجل في سجل المراجعة.','The change is kept in the audit log.','Изменение сохраняется в журнале аудита.')+'</div>',
+    footer:cbFoot(),
+    after:function(){ var up=function(){ var L=pick(), el=$('#modal #cb_n'); if(el) el.innerHTML=esc(cbML('الحالات اللي هتتغير:','Cases to change:','Случаев к изменению:'))+' <b>'+L.length+'</b>'+(L.length?' <span class="muted small ltr">'+esc(L.slice(0,12).map(function(v){ return v.id; }).join(', '))+(L.length>12?' …':'')+'</span>':''); };
+      ['cb_d1','cb_t1','cb_d2','cb_t2','cb_from'].forEach(function(id){ var e=$('#modal #'+id); if(e){ e.addEventListener('change',up); e.addEventListener('input',up); } }); up(); },
+    actions:{'m-ok':function(){ var L=pick(), to=mval('cb_to'); if(!L.length){ mErr(cbML('مفيش حالات بالاختيار ده.','No cases match.','Нет подходящих случаев.')); return; } if(!to){ mErr(cbML('اختار الاسم الصح.','Choose the correct person.','Выберите правильного сотрудника.')); return; } if(to===mval('cb_from')){ mErr(cbML('نفس الاسم.','Same person.','Тот же сотрудник.')); return; } cbApply(L.map(function(v){ return v.id; }),to); }}});
+};
+function cbBanner(){
+  if(typeof dutyOn!=='function'||!dutyOn()||!S.duty||!S.duty.name) return '';
+  var s=Number(S.duty.since)||Date.parse(String(S.duty.since||'').replace(' ','T'))||0, h=s?Math.floor((Date.now()-s)/3600000):0, old=h>=4;
+  return '<div class="alert '+(old?'a':'b')+' no-print" style="margin-bottom:12px"><span>✍️ '+esc(cbML('الحالة هتتسجل باسم:','This case will be recorded under:','Случай будет записан на:'))+' <b class="notr" dir="auto">'+esc(S.duty.name)+'</b>'+(old?' <span class="small">('+esc(cbML('في الشيفت من','on shift for','на смене'))+' '+h+' '+esc(cbML('ساعة','h','ч'))+')</span>':'')+'</span><span class="sp"></span><button class="btn sm" data-act="duty-switch">'+esc(cbML('مش انا؟ غيّر','Not me? Switch','Не я? Сменить'))+'</button></div>';
+}
+(function(){ var p0=PAGES.visit; PAGES.visit=function(){ var h=p0.apply(this,arguments); try{ if(S.form&&S.form.visit&&!S.form.visit.id) h=cbBanner()+h; }catch(e){ console.error(e); } return h; }; })();
+(function(){ var p0=PAGES.visits; PAGES.visits=function(){ var h=p0.apply(this,arguments); try{ if(cbAdmin()) h='<div class="row no-print" style="margin-bottom:8px"><span class="sp"></span><button class="btn sm" data-act="case-by-bulk">👤 '+esc(cbML('تصحيح اللي سجّل الحالات','Fix who recorded cases','Исправить, кто записал случаи'))+'</button></div>'+h; }catch(e){ console.error(e); } return h; }; })();
+/* ==== end v121 CASEBY ==== */
 </script>
 </body>
 </html>
