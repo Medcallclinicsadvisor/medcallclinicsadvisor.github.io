@@ -2750,8 +2750,10 @@ function filteredVisits(){
     if(fl.nomeds&&v.meds) return false;
     if(q){ var hay=low([v.patientName,v.empId,v.diagnosis,v.id,v.patientId,v.system,v.notes,v.complaint].join(' ')); if(q.split(' ').some(function(t){return hay.indexOf(t)<0;})) return false; }
     return true;
-  }).sort(function(a,b){ return a.date===b.date ? (a.id<b.id?1:-1) : (a.date<b.date?1:-1); });
+  }).sort(function(a,b){ var x=vSortKey(a), y=vSortKey(b); return x<y?1:(x>y?-1:0); });
 }
+// newest first by the case's own date and time (clinic and medical point cases together), then the time it was saved, then the number
+function vSortKey(v){ var t=String(v.timeIn||'').trim(); if(/^\d:\d\d/.test(t)) t='0'+t; return String(v.date||'')+' '+t.slice(0,5)+' '+String(v.createdAt||'')+' '+String(v.id||''); }
 // Medicines saved with a case are text with the Arabic item names; in English/Russian show the English names.
 function medsTr(str){ str=String(str||''); if(LANG==='ar'||!str||!S.data) return str; var L=medsTr.L; if(!L||medsTr.n!==S.data.items){ medsTr.n=S.data.items; L=medsTr.L=S.data.items.filter(function(i){ return i.nameEn&&i.nameAr; }).map(function(i){ return [i.nameAr,i.nameEn]; }).sort(function(a,b){ return b[0].length-a[0].length; }); } L.forEach(function(p){ if(str.indexOf(p[0])>=0) str=str.split(p[0]).join(p[1]); }); return str; }
 function medChips(str,max){
@@ -7494,19 +7496,20 @@ function commTake(r){
    4. Daily report: preview, PDF, share to WhatsApp, send now
    ============================================================ */
 /* ---------- 1. ambulance movements + fuel ---------- */
-var TRIP_WHY={'case':'نقل حالة',fuel:'تفويل',site:'موقع الإنشاءات',order:'طلبية',shift:'تغيير شيفت',other:'سبب تاني',base:'رجوع للعيادة'};
+var TRIP_WHY={'case':'نقل حالة',fuel:'تفويل',site:'النقطة الطبية',order:'طلبية',shift:'تغيير شيفت',other:'سبب تاني',base:'رجوع للعيادة',home:'توصيل للسكن',maint:'صيانة'};
 /* vNEXT AMBTRIP: a trip's places are fixed keys (owner: no typed places), shown in the page's language.
    from = where it left, dest = where it went, backTo = where it ended; a row without them means clinic → … → clinic (all old rows). */
 function tripNul(o){ var m=Object.create(null); for(var k in o) if(Object.prototype.hasOwnProperty.call(o,k)) m[k]=o[k]; return m; }   // r2 F2: «constructor», «__proto__» … are not keys
-var TRIP_WHY_L={'case':['نقل حالة','Patient transfer','Перевозка пациента'],fuel:['تفويل','Refuelling','Заправка'],site:['موقع الإنشاءات','Construction site','Стройплощадка'],
-  order:['طلبية','Supply order','Заказ'],other:['سبب تاني','Other reason','Другая причина'],base:['رجوع للعيادة','Back to the clinic','Возврат в клинику'],shift:['تغيير شيفت','Shift change','Пересменка']};
+var TRIP_WHY_L={'case':['نقل حالة','Patient transfer','Перевозка пациента'],fuel:['تفويل','Refuelling','Заправка'],site:['النقطة الطبية','Medical point (site)','Медпункт (стройка)'],
+  order:['طلبية','Supply order','Заказ'],other:['سبب تاني','Other reason','Другая причина'],base:['رجوع للعيادة','Back to the clinic','Возврат в клинику'],shift:['تغيير شيفت','Shift change','Пересменка'],home:['توصيل للسكن','Drop-off at housing','Подвоз в общежитие'],maint:['صيانة','Maintenance','Техобслуживание']};
 TRIP_WHY_L=tripNul(TRIP_WHY_L);
-var TRIP_PL={clinic:['العيادة','Clinic','Клиника'],site:['موقع الإنشاءات','Construction site','Стройплощадка'],gate:['بوابة الموقع','Site gate','КПП стройплощадки'],hosp:['المستشفى','Hospital','Больница'],
-  fuel:['البنزينة','Fuel station','АЗС'],order:['الطلبية (المورّد)','Supplier (order)','Поставщик (заказ)']};
-var TRIP_PL_S={clinic:['العيادة','Clinic','Клиника'],site:['الموقع','Site','Стройка'],gate:['البوابة','Gate','КПП'],hosp:['المستشفى','Hospital','Больница'],fuel:['البنزينة','Fuel','АЗС'],order:['المورّد','Supplier','Поставщик']};
-var TRIP_PL_KEYS=['clinic','site','gate','hosp','fuel','order'];
-var TRIP_WHY_DEST={'case':'hosp',fuel:'fuel',site:'site',order:'order',base:'clinic',shift:'gate'};
-TRIP_PL=tripNul(TRIP_PL); TRIP_PL_S=tripNul(TRIP_PL_S); TRIP_WHY_DEST=tripNul(TRIP_WHY_DEST);
+var TRIP_PL={clinic:['العيادة','Clinic','Клиника'],site:['النقطة الطبية','Medical point (site)','Медпункт (стройка)'],gate:['بوابة الموقع','Site gate','КПП стройплощадки'],hosp:['المستشفى','Hospital','Больница'],
+  fuel:['البنزينة','Fuel station','АЗС'],order:['الطلبية (المورّد)','Supplier (order)','Поставщик (заказ)'],home:['السكن','Housing','Общежитие'],maint:['الصيانة','Garage (maintenance)','СТО (техобслуживание)'],clinic2:['العيادة التانية','Other clinic','Другая клиника']};
+var TRIP_PL_S={clinic:['العيادة','Clinic','Клиника'],site:['النقطة الطبية','Med. point','Медпункт'],gate:['البوابة','Gate','КПП'],hosp:['المستشفى','Hospital','Больница'],fuel:['البنزينة','Fuel','АЗС'],order:['المورّد','Supplier','Поставщик'],home:['السكن','Housing','Общежитие'],maint:['الصيانة','Garage','СТО'],clinic2:['العيادة التانية','Other clinic','Др. клиника']};
+var TRIP_PL_KEYS=['clinic','site','hosp','fuel','order','home','maint','gate','clinic2'];
+var TRIP_WHY_DEST={'case':'hosp',fuel:'fuel',site:'site',order:'order',base:'clinic',shift:'gate',home:'home',maint:'maint'};
+var TRIP_DEST_WHY={hosp:'case',fuel:'fuel',site:'site',order:'order',clinic:'base',home:'home',maint:'maint',gate:'shift',clinic2:'other'}; // AMBLEG: the usual reason for each destination
+TRIP_PL=tripNul(TRIP_PL); TRIP_PL_S=tripNul(TRIP_PL_S); TRIP_WHY_DEST=tripNul(TRIP_WHY_DEST); TRIP_DEST_WHY=tripNul(TRIP_DEST_WHY);
 function tripML(a){ return !a?'':(typeof ML==='function'?ML(a[0],a[1],a[2]):a[0]); }
 function tripWhyL(k){ return TRIP_WHY_L[k]?tripML(TRIP_WHY_L[k]):String(k||''); }
 function tripPlL(k){ return TRIP_PL[k]?tripML(TRIP_PL[k]):''; }
@@ -7518,7 +7521,7 @@ var TRIP_KNOWN=(function(){ var m=Object.create(null), add=function(k,a){ a.forE
   add('pl:gate',['بوابة الموقع','البوابة','بوابه الموقع']); add('w:shift',['تغيير شيفت','تغيير الشيفت']);
   add('pl:hosp',['المستشفى','مستشفى','المستشفي']); add('pl:clinic',['العيادة','عيادة']);
   add('pl:fuel',['البنزينة','بنزينة','محطة البنزين','محطة بنزين']); add('pl:order',['الطلبية','المورد','المورّد','الطلبية (المورّد)']);
-  add('w:case',['نقل حالة']); add('w:fuel',['تفويل']); add('w:order',['طلبية']); add('w:other',['سبب تاني','سبب تانى']); add('w:base',['رجوع للعيادة']); add('pl:other',['مشوار']);
+  add('w:case',['نقل حالة']); add('w:fuel',['تفويل']); add('w:order',['طلبية']); add('w:other',['سبب تاني','سبب تانى']); add('w:base',['رجوع للعيادة']); add('pl:other',['مشوار']); add('pl:site',['النقطة الطبية']); add('pl:home',['السكن']); add('pl:maint',['الصيانة','الورشة']); add('pl:clinic2',['العيادة التانية']); add('w:home',['توصيل للسكن']); add('w:maint',['صيانة']);
   return m; })();
 function tripKnown(s){ if(typeof LANG!=='undefined'&&LANG==='ar') return ''; var k=TRIP_KNOWN[tripNorm(s)]; if(!k) return ''; if(k==='pl:other') return tripML(['مشوار','Errand','Поездка']); return k.slice(0,3)==='pl:'?tripPlL(k.slice(3)):tripWhyL(k.slice(2)); }
 function tripTxt(s){ return tripKnown(s)||String(s||''); }
@@ -7530,10 +7533,10 @@ function tripDestKey(d){ if(TRIP_PL[d.dest]) return d.dest; if(d.to){ var k=TRIP
 function tripDestHtml(d){ return TRIP_PL[d.dest]?esc(tripPlL(d.dest)):(d.to?tripTxtHtml(d.to):(tripRouted(d)&&TRIP_WHY_DEST[d.why]?esc(tripPlL(TRIP_WHY_DEST[d.why])):'—')); }
 function tripDestTxt(d){ return TRIP_PL[d.dest]?tripPlL(d.dest):(d.to?tripTxt(d.to):(tripRouted(d)?tripPlL(TRIP_WHY_DEST[d.why]):'')); }
 function tripRouteHtml(d){ var a=' ← '; if(!tripRouted(d)) return d.to?tripTxtHtml(d.to):'';   // r2: an old row reads as on v105 (typed «to» only)
-  return '<span class="trip-rt">'+esc(tripPlL(tripFrom(d)))+a+tripDestHtml(d)+(d.backAt?a+esc(tripPlL(tripEnd(d))):'')+'</span>'; }
+  return '<span class="trip-rt">'+esc(tripPlL(tripFrom(d)))+a+tripDestHtml(d)+(d.backAt&&!(TRIP_PL[d.dest]&&tripEnd(d)===d.dest)?a+esc(tripPlL(tripEnd(d))):'')+'</span>'; }
 function tripRouteTxt(d){ var a=' '+tripArrow()+' '; if(!tripRouted(d)) return d.to?tripTxt(d.to):'';
-  return tripPlL(tripFrom(d))+a+(tripDestTxt(d)||'—')+(d.backAt?a+tripPlL(tripEnd(d)):''); }
-function tripEndGuess(d){ return TRIP_PL[d.backTo]?d.backTo:'clinic'; }   // owner (r2): the clinic is the home base — a trip ends there unless someone chose another place
+  return tripPlL(tripFrom(d))+a+(tripDestTxt(d)||'—')+(d.backAt&&!(TRIP_PL[d.dest]&&tripEnd(d)===d.dest)?a+tripPlL(tripEnd(d)):''); }
+function tripEndGuess(d){ return TRIP_PL[d.backTo]?d.backTo:(TRIP_PL[d.dest]?d.dest:'clinic'); } // AMBLEG: a movement ends where it went   // owner (r2): the clinic is the home base — a trip ends there unless someone chose another place
 function tripSeg(id,v,keys){ return '<div class="seg lg-seg trip-seg" id="'+id+'">'+(keys||TRIP_PL_KEYS).map(function(k){ return '<label class="lg-o'+(v===k?' on':'')+'"><input type="radio" name="'+id+'" value="'+k+'" '+(v===k?'checked':'')+'>'+esc(tripML(TRIP_PL_S[k]))+'</label>'; }).join('')+'</div>'; }
 function tripSegVal(id){ var r=$('#modal input[name="'+id+'"]:checked'); return r?r.value:''; }
 function tripSegSet(id,v){ $$('#modal #'+id+' input').forEach(function(r){ r.checked=r.value===v; r.closest('.lg-o').classList.toggle('on',r.checked); }); }
@@ -7546,7 +7549,7 @@ function tripParked(){ var T=tripsSorted().filter(function(r){ return lgData(r).
 /* «away from the clinic since»: the newest trip (up to this one) that left the clinic */
 function tripAwayFrom(rec){ var T=tripsSorted(), i=T.indexOf(rec); for(;i>=0;i--) if(tripFrom(lgData(T[i]))==='clinic') return T[i]; return null; }
 function lgOdoPts(){ var a=[]; lgAll().forEach(function(r){ var d=lgData(r);
-    if(r.type==='trip'){ if(lgHas(d.odoOut)) a.push([r.date+' '+(d.outAt||'00:00'),Number(d.odoOut)]); if(lgHas(d.odoBack)) a.push([r.date+' '+(d.backAt||'00:00'),Number(d.odoBack)]); }
+    if(r.type==='trip'){ if(lgHas(d.odoOut)) a.push([r.date+' '+(d.outAt||'00:00'),Number(d.odoOut)]); if(lgHas(d.odoBack)) a.push([tripBackDate(r)+' '+(d.backAt||'00:00'),Number(d.odoBack)]); }
     if(r.type==='fuel'&&lgHas(d.odo)) a.push([r.date+' '+(d.at||'00:00'),Number(d.odo)]); });
   return a.sort(function(x,y){ return x[0]<y[0]?-1:(x[0]>y[0]?1:x[1]-y[1]); }); }
 function lgLastOdo(){ var a=lgOdoPts(); return a.length?a[a.length-1][1]:''; }
@@ -7583,7 +7586,7 @@ function lgTripCard(){
     '<div class="muted small" style="margin-top:6px">آخر تفويل: '+(F?fd(F.date)+' — '+fmtN(n(lgData(F).liters))+' لتر':'—')+(fs.all?' · المتوسط <b class="ltr">'+fmtN(Math.round(fs.all.r*10)/10)+'</b> لتر/100 كم':'')+'</div>'+
     (fw?'<div style="margin-top:6px;color:var(--red);font-weight:700">⛽ <span>'+fw.t+'</span> <small style="font-weight:400">'+esc(fw.d).replace(/(\d[\d,./]*)/g,'<span class="ltr">$1</span>')+'</small></div>':'')+
     (fs.high?'<div class="small" style="margin-top:6px;color:var(--red)">⚠ استهلاك البنزين في آخر تفويلات أعلى من المتوسط</div>':'');
-  var btn=canWrite()?((op?'<button class="btn pri sm" data-act="lg-edit" data-id="'+esc(op.id)+'">✓ العربية رجعت</button>':'<button class="btn pri sm" data-act="lg-new" data-t="trip">🚑 العربية اتحركت</button>'+(pk?' <button class="btn sm" data-act="trip-base">🏥 '+esc(tripML(['رجعت العيادة','Back at the clinic','Вернулась в клинику']))+'</button>':''))+' <button class="btn sm" data-act="lg-new" data-t="fuel">⛽ تفويل</button>'):'';
+  var btn=canWrite()?((op?'<button class="btn pri sm" data-act="lg-edit" data-id="'+esc(op.id)+'">✓ '+esc(tripML(['العربية وصلت','Ambulance arrived','Машина прибыла']))+'</button>':'<button class="btn pri sm" data-act="lg-new" data-t="trip">🚑 العربية اتحركت</button>'+(!pk?' <button class="btn sm" data-act="trip-site">🏗️ '+esc(tripML(['طلعت النقطة الطبية','Left for the medical point','Выехала на медпункт']))+'</button>':'')+(pk?' <button class="btn sm" data-act="trip-base">🏥 '+esc(tripML(['رجعت العيادة','Back at the clinic','Вернулась в клинику']))+'</button>':''))+' <button class="btn sm" data-act="lg-new" data-t="fuel">⛽ تفويل</button>'):'';
   return lgCard('trip',s,fw?'bad':(op||pk?'due':(fs.high?'bad':'')),btn);
 }
 function lgWhySel(v){ return '<select id="lg_why">'+Object.keys(TRIP_WHY).map(function(k){ return '<option value="'+k+'" '+(v===k?'selected':'')+'>'+esc(tripWhyL(k))+'</option>'; }).join('')+'</select>'; }
@@ -7592,42 +7595,43 @@ function lgTripForm(id,pre){
   var rec=id?lgRecById(id):null, d=rec?lgData(rec):(pre||{}), date=rec?rec.date:today(), back=!!rec&&!d.backAt;
   if(!rec&&!d.from){ var pk0=tripParked(); d=Object.assign({},d,{from:pk0?tripEnd(lgData(pk0)):'clinic'}); }   // a new trip leaves from where the ambulance is
   // r2 F3: parked at the hospital / petrol / supplier the usual next trip is back to the clinic; «to» never starts equal to «from»
-  var from0=tripFrom(d), why0=d.why||(from0==='hosp'||from0==='fuel'||from0==='order'||from0==='gate'?'base':'case'), dest0=TRIP_PL[d.dest]?d.dest:(d.to?'':(TRIP_WHY_DEST[why0]||''));
+  var from0=tripFrom(d), dest0=TRIP_PL[d.dest]?d.dest:(d.to?'':((d.why&&TRIP_WHY_DEST[d.why])||(!rec&&from0!=='clinic'?'clinic':''))); if(dest0===from0) dest0=''; var why0=d.why||TRIP_DEST_WHY[dest0]||(from0!=='clinic'?'base':'case'); // AMBLEG: away from the clinic the usual next movement is back to it
   if(dest0===from0) dest0='';
   // r2 F4: «ended at» is saved only when it was chosen, the back is written, or the trip already had it (an open trip without it
   // ends where tripEndGuess says: the form, the finish button and an old page's «back» all agree)
-  var end0=tripEndGuess({backTo:d.backTo,why:why0,from:from0}), endSet=!!TRIP_PL[d.backTo];
+  var oldEnd=!!rec&&!d.leg, end0=tripEndGuess({backTo:d.backTo,why:why0,from:from0}), endSet=!!TRIP_PL[d.backTo]; // AMBLEG: «ended at» only for an old round-trip row
   var amb=(S.data.visits||[]).filter(function(v){ return v.ambulance==='Yes'&&v.status!=='Cancelled'&&v.date>=addDays(date,-1)&&v.date<=date; });
-  var body=(back?'<div class="alert a" style="margin-bottom:10px">العربية طلعت الساعة <b class="ltr">'+esc(d.outAt||'')+'</b> — '+esc(tripWhyL(d.why))+' — '+tripRouteHtml(d)+'. سجّل الرجوع.</div>':'')+
+  var body=(back?'<div class="alert a" style="margin-bottom:10px">العربية طلعت الساعة <b class="ltr">'+esc(d.outAt||'')+'</b> — '+esc(tripWhyL(d.why))+' — '+tripRouteHtml(d)+'. '+esc(tripML(['سجّل الوصول.','Record the arrival.','Запишите прибытие.']))+'</div>':'')+
     '<div class="trip-rt-f">'+fld(tripML(['طالعة منين','From','Откуда']),tripSeg('lg_from',from0))+fld(tripML(['رايحة فين','To','Куда']),tripSeg('lg_dest',dest0))+
       (d.to?'<div class="muted small" style="margin:-4px 0 6px">'+esc(tripML(['الوجهة المكتوبة قبل كده:','Destination typed earlier:','Ранее введённое место:']))+' '+tripTxtHtml(d.to)+'</div>':'')+'</div>'+
     '<div class="grid g2">'+lgDateFld(date)+fld('السبب',lgWhySel(why0))+
     lgDrvFld(d.drv||(!rec?tripNextDrv():''))+
     '<div id="lg_nd_w"'+(why0==='shift'?'':' style="display:none"')+'>'+fld(tripML(['السواق الجديد (اللي استلم)','New driver (taking over)','Новый водитель (принял смену)']),'<input type="text" id="lg_nd" list="lgDL" value="'+esc(d.drvNext||'')+'">')+'</div>'+
     fld('وقت التحرك','<input type="time" id="lg_o" value="'+esc(d.outAt||nowTime())+'">')+fld('قراءة العداد عند التحرك (كم)','<input type="number" id="lg_oo" min="0" step="1" inputmode="numeric" class="ltr" value="'+esc(rec?d.odoOut:lgLastOdo())+'">')+
-    fld('وقت الرجوع','<input type="time" id="lg_b" value="'+esc(d.backAt||(back?nowTime():''))+'">')+fld('قراءة العداد عند الرجوع (كم)','<input type="number" id="lg_ob" min="0" step="1" inputmode="numeric" class="ltr" value="'+esc(d.odoBack===undefined?'':d.odoBack)+'"'+(back?' autofocus':'')+'>')+'</div>'+
-    '<div class="trip-rt-f" style="margin-top:6px">'+fld(tripML(['رجعت / وقفت فين','Ended at','Где закончила']),tripSeg('lg_end',end0))+'</div>'+
+    fld(tripML(['وقت الوصول','Arrival time','Время прибытия']),'<input type="time" id="lg_b" value="'+esc(d.backAt||(back?nowTime():''))+'">')+fld(tripML(['قراءة العداد عند الوصول (كم)','Odometer on arrival (km)','Одометр по прибытии (км)']),'<input type="number" id="lg_ob" min="0" step="1" inputmode="numeric" class="ltr" value="'+esc(d.odoBack===undefined?'':d.odoBack)+'"'+(back?' autofocus':'')+'>')+'</div>'+
+    (oldEnd?'<div class="trip-rt-f" style="margin-top:6px">'+fld(tripML(['رجعت / وقفت فين','Ended at','Где закончила']),tripSeg('lg_end',end0))+'</div>':'')+
     (amb.length?'<div style="margin-top:10px">'+fld('الحالة اللي اتنقلت (اختياري)','<select id="lg_v"><option value="">—</option>'+amb.map(function(v){ return '<option value="'+esc(v.id)+'" '+(d.visitId===v.id?'selected':'')+'>'+esc(v.id+' — '+(v.patientName||'')+' — '+(v.ambulanceHospital||v.hospital||''))+'</option>'; }).join('')+'</select>')+'</div>':'')+
     '<div class="grid g2" style="margin-top:10px">'+fld('ملاحظات','<input type="text" id="lg_nts" value="'+esc(d.notes||'')+'">')+lgNameFld(d.by)+'</div>'+
     (d.gap?'<div class="alert a" style="margin-top:10px">⚠ فيه '+fmtN(d.gap)+' كم مش متسجلة قبل الحركة دي.</div>':'')+
-    '<div class="muted small" style="margin-top:8px">لو العربية لسه مرجعتش سيب خانات الرجوع فاضية، وسجّل الرجوع لما ترجع.</div>'+lgWho(rec);
-  openModal({title:LG.trip.ic+' '+(back?'العربية رجعت':(rec?'تعديل حركة':'العربية اتحركت')),size:'wide',body:body,footer:lgFoot(rec),
+    '<div class="muted small" style="margin-top:8px">'+esc(tripML(['لو العربية لسه موصلتش سيب خانات الوصول فاضية، وسجّلها لما توصل.','If the ambulance has not arrived yet, leave the arrival fields empty and fill them in when it arrives.','Если машина ещё не доехала, оставьте поля прибытия пустыми и заполните их по прибытии.']))+'</div>'+lgWho(rec);
+  openModal({title:LG.trip.ic+' '+(back?tripML(['العربية وصلت','Ambulance arrived','Машина прибыла']):(rec?'تعديل حركة':'العربية اتحركت')),size:'wide',body:body,footer:lgFoot(rec),
     after:function(){
-      var w=$('#modal #lg_why'), guess=function(){ if(!endSet) tripSegSet('lg_end',tripEndGuess({why:w.value,from:tripSegVal('lg_from')})); };
+      var whySet=!!rec, w=$('#modal #lg_why'), guess=function(){ if(!endSet) tripSegSet('lg_end',tripEndGuess({why:w.value,from:tripSegVal('lg_from')})); };
       ['lg_from','lg_dest','lg_end'].forEach(function(g){ $$('#modal #'+g+' input').forEach(function(r){ r.addEventListener('change',function(){ tripSegSet(g,r.value);
-        if(g==='lg_end') endSet=true; if(g==='lg_from'){ if(tripSegVal('lg_dest')===r.value) tripSegSet('lg_dest',''); guess(); } }); }); });
-      if(w) w.addEventListener('change',function(){ var nd=$('#modal #lg_nd_w'); if(nd) nd.style.display=w.value==='shift'?'':'none'; var k=TRIP_WHY_DEST[w.value]; if(k) tripSegSet('lg_dest',k===tripSegVal('lg_from')?'':k); guess(); });
+        if(g==='lg_end') endSet=true; if(g==='lg_dest'&&w&&!whySet&&TRIP_DEST_WHY[r.value]){ w.value=TRIP_DEST_WHY[r.value]; var nd0=$('#modal #lg_nd_w'); if(nd0) nd0.style.display=w.value==='shift'?'':'none'; } if(g==='lg_from'){ if(tripSegVal('lg_dest')===r.value) tripSegSet('lg_dest',''); guess(); } }); }); });
+      if(w) w.addEventListener('change',function(){ whySet=true; var nd=$('#modal #lg_nd_w'); if(nd) nd.style.display=w.value==='shift'?'':'none'; var k=TRIP_WHY_DEST[w.value]; if(k&&(!tripSegVal('lg_dest')||w.value==='base')) tripSegSet('lg_dest',k===tripSegVal('lg_from')?'':k); guess(); });
     },
     actions:{'m-ok':function(){
         if(mval('lg_oo')===''){ mErr('اكتب قراءة العداد عند التحرك.'); return; }
-        var data={why:mval('lg_why'),from:tripSegVal('lg_from')||'clinic',dest:tripSegVal('lg_dest'),to:d.to||'',drv:mval('lg_drv'),outAt:mval('lg_o'),odoOut:mval('lg_oo'),backAt:mval('lg_b'),odoBack:mval('lg_ob'),backTo:tripSegVal('lg_end')||'clinic',visitId:$('#modal #lg_v')?mval('lg_v'):(d.visitId||''),notes:mval('lg_nts'),by:mval('lg_by')};
+        var data={why:mval('lg_why'),from:tripSegVal('lg_from')||'clinic',dest:tripSegVal('lg_dest'),to:d.to||'',drv:mval('lg_drv'),outAt:mval('lg_o'),odoOut:mval('lg_oo'),backAt:mval('lg_b'),odoBack:mval('lg_ob'),backTo:oldEnd?(tripSegVal('lg_end')||'clinic'):(tripSegVal('lg_dest')||'clinic'),leg:oldEnd?undefined:1,visitId:$('#modal #lg_v')?mval('lg_v'):(d.visitId||''),notes:mval('lg_nts'),by:mval('lg_by')};
         if(rec&&d.stage) { data.stage=d.stage; data.stageAt=d.stageAt||''; }
         if(!data.dest) delete data.dest;
         if(data.why==='shift'&&mval('lg_nd')) data.drvNext=mval('lg_nd');
-        if(!endSet&&!data.backAt) delete data.backTo;
+        if(oldEnd&&!endSet&&!data.backAt) delete data.backTo; if(oldEnd) delete data.leg;
         if(data.why==='base'&&data.from==='clinic'){ mErr(tripML(['العربية طالعة من العيادة — اختار طالعة منين.','The ambulance is leaving the clinic — choose where it is leaving from.','Машина выезжает из клиники — выберите, откуда она выезжает.'])); return; }
         if(data.dest&&data.dest===data.from&&!(data.dest==='hosp'&&data.why==='case')){ mErr(tripML(['العربية رايحة نفس المكان اللي طالعة منه.','From and To are the same place.','«Откуда» и «Куда» — одно и то же место.'])); return; }
-        if(!data.drv){ mErr('اكتب اسم السواق.'); return; }
+        if(!oldEnd&&!data.dest&&!data.to){ mErr(tripML(['اختار العربية رايحة فين.','Choose where the ambulance is going.','Выберите, куда едет машина.'])); return; }
+if(!data.drv){ mErr('اكتب اسم السواق.'); return; }
         lgSave({id:rec?rec.id:'',type:'trip',date:mval('lg_d'),data:data}); },
       'lg-del':rec?lgDel(rec,LG.trip.t+' — '+fd(date)+' '+(d.outAt||'')):null}});
 }
@@ -7863,8 +7867,8 @@ ACTIONS['dr-save']=function(){ var m=mval('dr_on'); setSave({dailyReportEmails:m
     return card+p0.apply(this,arguments); }; })();
 
 /* ---------- 5. where is the ambulance now ---------- */
-var AMB_PLACE={'case':['<b class="amb-h">H</b>','المستشفى'],fuel:['⛽','البنزينة'],site:['🏗️','موقع الإنشاءات'],order:['📦','الطلبية'],other:['📍','مشوار'],base:['🏥','العيادة'],shift:['🚧','بوابة الموقع']};
-var AMB_PL_IC={clinic:'🏥',site:'🏗️',gate:'🚧',hosp:'<b class="amb-h">H</b>',fuel:'⛽',order:'📦'};
+var AMB_PLACE={'case':['<b class="amb-h">H</b>','المستشفى'],fuel:['⛽','البنزينة'],site:['🏗️','النقطة الطبية'],order:['📦','الطلبية'],other:['📍','مشوار'],base:['🏥','العيادة'],shift:['🚧','بوابة الموقع'],home:['🏠','السكن'],maint:['🔧','الصيانة']};
+var AMB_PL_IC={clinic:'🏥',site:'🏗️',gate:'🚧',hosp:'<b class="amb-h">H</b>',fuel:'⛽',order:'📦',home:'🏠',maint:'🔧',clinic2:'🏥'};
 AMB_PLACE=tripNul(AMB_PLACE); AMB_PL_IC=tripNul(AMB_PL_IC);
 function ambMins(date,hm){ if(!hm) return null; var p=String(date).split('-').map(Number), t=String(hm).split(':').map(Number), d=new Date(p[0],p[1]-1,p[2],t[0]||0,t[1]||0); var m=Math.round((Date.now()-d.getTime())/60000); return m>=0&&m<60*72?m:null; }
 function ambDur(m){ if(m===null) return ''; if(m<1) return tripML(['دلوقتي','just now','только что']); var h=Math.floor(m/60), r=m%60;   // r2: «for 3 h» / «уже 3 ч», not «from 3 h»
@@ -7881,29 +7885,28 @@ function ambState(){
     from:tripFrom(d),away:a1&&a1!==op?{date:a1.date,at:lgData(a1).outAt||''}:null};
 }
 var AMB_RET_L={clinic:['راجعة للعيادة','Returning to the clinic','Возвращается в клинику'],site:['راجعة للموقع','Returning to the site','Возвращается на стройплощадку'],
-  gate:['رايحة البوابة','Heading to the site gate','Едет к КПП'],hosp:['رايحة المستشفى','Heading to the hospital','Едет в больницу'],fuel:['رايحة البنزينة','Heading to the fuel station','Едет на АЗС'],order:['رايحة المورّد','Heading to the supplier','Едет к поставщику']};
+  gate:['رايحة البوابة','Heading to the site gate','Едет к КПП'],hosp:['رايحة المستشفى','Heading to the hospital','Едет в больницу'],fuel:['رايحة البنزينة','Heading to the fuel station','Едет на АЗС'],order:['رايحة المورّد','Heading to the supplier','Едет к поставщику'],home:['رايحة السكن','Heading to housing','Едет в общежитие'],maint:['رايحة الصيانة','Heading to the garage','Едет на СТО'],clinic2:['رايحة العيادة التانية','Heading to the other clinic','Едет в другую клинику']};
 AMB_RET_L=tripNul(AMB_RET_L);
-var AMB_PARK_L={site:['واقفة في الموقع','Parked at the construction site','Стоит на стройплощадке'],gate:['واقفة عند البوابة','At the site gate','У КПП стройплощадки'],hosp:['واقفة في المستشفى','Waiting at the hospital','Стоит у больницы'],
-  fuel:['واقفة في البنزينة','At the fuel station','На АЗС'],order:['واقفة عند المورّد','At the supplier','У поставщика'],clinic:['في العيادة','At the clinic','В клинике']};
+var AMB_PARK_L={site:['واقفة في النقطة الطبية','Parked at the medical point','Стоит у медпункта'],gate:['واقفة عند البوابة','At the site gate','У КПП стройплощадки'],hosp:['واقفة في المستشفى','Waiting at the hospital','Стоит у больницы'],
+  fuel:['واقفة في البنزينة','At the fuel station','На АЗС'],order:['واقفة عند المورّد','At the supplier','У поставщика'],clinic:['في العيادة','At the clinic','В клинике'],home:['واقفة في السكن','Parked at housing','Стоит у общежития'],maint:['في الصيانة','At the garage','На СТО'],clinic2:['في العيادة التانية','At the other clinic','В другой клинике']};
 AMB_PARK_L=tripNul(AMB_PARK_L);
 function ambStatusHtml(){
   var a=ambState(), home=a.st==='home', park=a.st==='park', moving=a.st==='go'||a.st==='ret';
+// AMBLEG: a leg back to the clinic shows as «returning» (the v105 picture: from the place towards the clinic); a leg back to the site from elsewhere says «returning to the site»
+var retLeg=a.st==='go'&&!!a.d&&!!a.d.leg&&a.d.dest==='clinic'&&!!TRIP_PL[a.from]&&a.from!=='clinic', retSite=a.st==='go'&&!!a.d&&!!a.d.leg&&a.d.dest==='site'&&a.from!=='clinic';
   var dk=home||park?'':tripDestKey(a.d), dest=home?'':(park?tripPlL(a.place):tripDestTxt(a.d)), destHtml=home?'':(park?esc(tripPlL(a.place)):tripDestHtml(a.d));
   var fromK=home||park?'clinic':(a.st==='ret'?tripEndGuess(a.d):a.from), rIc=home?'📍':park?AMB_PL_IC[a.place]:(dk?AMB_PL_IC[dk]:AMB_PLACE[a.why][0]);
-  var txt=home?'في العيادة':(park?tripML(AMB_PARK_L[a.place]):(a.st==='go'?(a.why==='case'?'بتوصّل حالة':(a.why==='fuel'?'رايحة تفوّل':(a.why==='order'?'رايحة تجيب طلبية':(a.why==='base'?tripML(AMB_RET_L.clinic):(a.why==='shift'?tripML(['رايحة تغيّر الشيفت','Going for the shift change','Едет на пересменку']):'في الطريق'))))):(a.st==='ret'?tripML(AMB_RET_L[tripEndGuess(a.d)]):(a.why==='fuel'?'بتفوّل':(a.why==='order'?'بتستلم الطلبية':(a.why==='case'?'في المستشفى':(a.why==='shift'?tripML(['بتغيّر الشيفت عند البوابة','Shift change at the site gate','Пересменка на КПП']):'واقفة هناك')))))));
+  var txt=retLeg?tripML(AMB_RET_L.clinic):retSite?tripML(AMB_RET_L.site):home?'في العيادة':(park?tripML(AMB_PARK_L[a.place]):(a.st==='go'?(a.why==='case'?'بتوصّل حالة':(a.why==='fuel'?'رايحة تفوّل':(a.why==='order'?'رايحة تجيب طلبية':(a.why==='base'?tripML(AMB_RET_L.clinic):(a.why==='shift'?tripML(['رايحة تغيّر الشيفت','Going for the shift change','Едет на пересменку']):'في الطريق'))))):(a.st==='ret'?tripML(AMB_RET_L[tripEndGuess(a.d)]):(a.why==='fuel'?'بتفوّل':(a.why==='order'?'بتستلم الطلبية':(a.why==='case'?'في المستشفى':(a.why==='shift'?tripML(['بتغيّر الشيفت عند البوابة','Shift change at the site gate','Пересменка на КПП']):'واقفة هناك')))))));
   var fw=null; try{ fw=fuelWarn(); }catch(e){}
   var btn=''; if(canWrite()){
-    if(home) btn='<button class="btn pri sm" data-act="lg-new" data-t="trip">🚑 العربية اتحركت</button>';
+    if(home) btn='<button class="btn pri sm" data-act="lg-new" data-t="trip">🚑 العربية اتحركت</button><button class="btn sm" data-act="trip-site">🏗️ '+esc(tripML(['طلعت النقطة الطبية','Left for the medical point','Выехала на медпункт']))+'</button>';
     else if(park) btn='<button class="btn pri sm" data-act="lg-new" data-t="trip">🚑 العربية اتحركت</button><button class="btn sm" data-act="trip-base">🏥 '+esc(tripML(['رجعت العيادة','Back at the clinic','Вернулась в клинику']))+'</button>';
-    else { var e0=tripEndGuess(a.d), fin=e0!=='clinic'?tripML(['وصلت','Arrived','Прибыла'])+' — '+tripML(TRIP_PL_S[e0]):'رجعت العيادة';
-      btn=(a.st==='go'?'<button class="btn sm" data-act="amb-stage" data-s="at">📍 وصلت</button>':'')+
-        (a.st!=='ret'&&a.why!=='base'?'<button class="btn sm" data-act="amb-stage" data-s="ret" data-b="clinic">↩ '+esc(tripML(['راجعة العيادة','Returning to the clinic','Возвращается в клинику']))+'</button>'+
-          (dk!=='site'?'<button class="btn sm" data-act="amb-stage" data-s="ret" data-b="site">↩ '+esc(tripML(['راجعة الموقع','Returning to the site','Возвращается на стройку']))+'</button>':''):'')+
-        '<button class="btn pri sm" data-act="lg-edit" data-id="'+esc(a.rec.id)+'">✓ '+esc(fin)+'</button>'; } }
+    else { var e0=tripEnd(a.d), fin=e0!=='clinic'?tripML(['وصلت','Arrived','Прибыла'])+' — '+tripML(TRIP_PL_S[e0]):'رجعت العيادة';
+      btn='<button class="btn pri sm" data-act="lg-edit" data-id="'+esc(a.rec.id)+'">✓ '+esc(fin)+'</button>'; } }
   // owner (r2): the picture (ambulance on the road between the clinic and the place) keeps exactly the v105 markup, classes and
   // CSS; only its data follows the trip: the place's icon and name, and «at» (still, place lit) while parked away from the clinic.
-  var vst=park?'at':a.st, sinceTxt=a.since!==null?ambDur(a.since):'';
-  var pIc=home?'📍':rIc, typedTo=!home&&!park&&!TRIP_PL[a.d.dest]&&a.d.to?String(a.d.to):'', pName=home?'':(park?tripPlL(a.place):(typedTo?tripTxt(typedTo):(dk?tripPlL(dk):tripML([AMB_PLACE[a.why][1],AMB_PLACE[a.why][1],AMB_PLACE[a.why][1]]))));
+  var vst=park?'at':((retLeg||retSite)?'ret':a.st), sinceTxt=a.since!==null?ambDur(a.since):'';
+  var pIc=home?'📍':((retLeg||retSite)?(AMB_PL_IC[a.from]||'📍'):rIc), typedTo=!home&&!park&&!TRIP_PL[a.d.dest]&&a.d.to?String(a.d.to):'', pName=home?'':(retLeg||retSite)?tripPlL(a.from):(park?tripPlL(a.place):(typedTo?tripTxt(typedTo):(dk?tripPlL(dk):tripML([AMB_PLACE[a.why][1],AMB_PLACE[a.why][1],AMB_PLACE[a.why][1]]))));
   var pNotr=!!typedTo&&!TRIP_KNOWN[tripNorm(typedTo)];
   return '<div class="card amb-w '+(moving?'moving':'still')+' amb-'+vst+' no-print"><div class="amb-scene" aria-hidden="true">'+
       '<div class="amb-node'+(home?' on':'')+'"><span>🏥</span><small>العيادة</small></div>'+
@@ -7919,6 +7922,7 @@ function ambStatusHtml(){
 ACTIONS['amb-stage']=function(el){ var op=lgOpenTrip(); if(!op) return; var d=JSON.parse(JSON.stringify(lgData(op))); delete d._d; d.stage=el.dataset.s; d.stageAt=nowTime(); if(el.dataset.b) d.backTo=el.dataset.b;
   call('api_saveLog',{id:op.id,type:'trip',date:op.date,data:d}).then(function(res){ lgMerge(res.log); toast(el.dataset.s==='at'?'اتسجل: وصلت':'اتسجل: راجعة'); render(); }).catch(function(e){ toast(errMsg(e),true); }); };
 /* parked away from the clinic → «back at the clinic» is one more trip: from there, reason «back to the clinic», ends at the clinic */
+ACTIONS['trip-site']=function(){ lgTripForm('',{from:'clinic',dest:'site',why:'site'}); }; // AMBLEG: the usual morning movement
 ACTIONS['trip-base']=function(){ var pk=tripParked(); lgTripForm('',{from:pk?tripEnd(lgData(pk)):'site',why:'base',dest:'clinic',backTo:'clinic'}); };
 /* Medcall Clinics screen: one line under each clinic's name saying where its ambulance is */
 function hqAmbHtml(c){
@@ -8044,6 +8048,8 @@ function ambMonthHtml(m){
   add("سجّل الرجوع.","Record the return.","Запишите возвращение.");
   add("سجّل الرجوع","Record the return","Запишите возвращение");
   add("لسه بره","Still out","Ещё на выезде");
+add("النقطة الطبية","Medical point","Медпункт"); add("السكن","Housing","Общежитие"); add("الصيانة","Garage","СТО"); add("العيادة التانية","Other clinic","Другая клиника");
+add("اكتب وقت الوصول.","Enter the arrival time.","Укажите время прибытия."); add("اكتب قراءة العداد عند الوصول.","Enter the odometer on arrival.","Укажите одометр по прибытии.");
   add("مش متسجلة","not recorded","не записано");
   add("كم مش متسجلة","km not recorded","км не записано");
   add("كم مش متسجلة قبل الحركة دي","km not recorded before this movement","км не записано перед этим выездом");
@@ -8071,7 +8077,8 @@ function ambMonthHtml(m){
   add("قراءة العداد عند التحرك","Odometer when leaving","Одометр при выезде");
   add("قراءة العداد","Odometer","Одометр");
   add("أقل من قراءة التحرك","is below the reading when leaving","меньше показания при выезде");
-  add("أقل من آخر قراءة متسجلة","is below the last recorded reading","меньше последнего записанного показания");
+  add("قراءة العداد عند الوصول","Odometer on arrival","Одометр по прибытии"); add("أكبر من قراءة متسجلة بعدها","is above a reading recorded after it","больше показания, записанного позже");
+add("أقل من آخر قراءة متسجلة","is below the last recorded reading","меньше последнего записанного показания");
   add("المسافة","Distance","Расстояние");
   add("كم كبيرة أوي — راجع قراءة العداد.","km is too large — check the odometer.","км — слишком много, проверьте одометр.");
   add("مش رقم مظبوط.","is not a valid number.","— неверное число.");
