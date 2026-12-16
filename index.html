@@ -22104,5 +22104,88 @@ function ppOpts(){ return {mode:$('#pp_m').value,lang:$('#pp_l').value,advisor:$
 })();
 /* ===== end PMS module ===== */
 </script>
+<!-- VSB-1 (Visit sheets of a half-month period in one PDF) — Reports → half-month statement -->
+<style>
+#printArea .vsb-cover,#printArea .vsb-sheet{break-after:page;page-break-after:always}
+#printArea .vsb-sheet:last-child{break-after:auto;page-break-after:auto}
+.vsb-sheet{font-size:12.5px}
+.vsb-sheet h4{margin:11px 0 5px;font-size:12px}
+.vsb-sheet .vd-t th,.vsb-sheet .vd-t td{padding:4px 9px;line-height:1.45}
+.vsb-sheet .vd-t th{width:165px}
+.vsb-sheet .vd-t tr,.vsb-cover .vd-t tr{break-inside:avoid;page-break-inside:avoid}
+.vsb-sheet table.vsb-g th{width:auto;white-space:nowrap}
+.vsb-sheet table.vsb-g td{width:25%}
+.vsb-sheet .vsb-pre{white-space:pre-line}
+.vsb-sheet .vsb-al{color:#b42318;font-weight:700}
+.vsb-sheet .ps-sign{margin-top:34px}
+.vsb-sheet .vd-foot{margin-top:14px}
+.vsb-sheet .vsb-n{float:right;font-size:11px;color:#667085;font-weight:600}
+.vsb-cover{font-size:12.5px}
+.vsb-cover .vsb-kpi{display:flex;gap:10px;margin:4px 0 12px}
+.vsb-cover .vsb-kpi div{flex:1;border:1px solid #d0d5dd;border-radius:8px;padding:8px 10px;background:#f9fafb}
+.vsb-cover .vsb-kpi b{display:block;font-size:18px}
+.vsb-cover .vsb-kpi div:first-child{flex:2.2}
+.vsb-cover .vd-t th,.vsb-cover .vd-t td{padding:3px 7px;width:auto;font-size:11.5px}
+.vsb-cover .vd-t th{white-space:nowrap}
+</style>
+<script>
+(function(){ try{
+  if(typeof halfReport!=='function'||typeof vdSheet!=='function'||typeof printClean!=='function'||typeof halfPeriods!=='function') return;
+  function L3(a,e,r){ return typeof ML==='function'?ML(a,e,r):a; }
+  function E(x){ return esc(x===undefined||x===null?'':String(x)); }
+  function has(x){ return x!==''&&x!==undefined&&x!==null; }
+  function enMeds(str){ str=String(str||''); if(!str) return '';
+    var L=(S.data.items||[]).map(function(i){ return [i.nameAr||i.name,i.nameEn]; }).filter(function(p){ return p[0]&&p[1]&&p[0]!==p[1]; }).sort(function(a,b){ return b[0].length-a[0].length; });
+    L.forEach(function(p){ if(str.indexOf(p[0])>=0) str=str.split(p[0]).join(p[1]); }); return str; }
+  function period(){ var u=S.ui.reports||{}, P=halfPeriods(), p=P.filter(function(x){ return x.id===u.half; })[0];
+    if(!p) p=P.filter(function(x){ return x.from<=ctoday()&&x.to>=ctoday(); })[0]||P[0];
+    var V=D.active.filter(function(v){ var d=vDay(v); return d>=p.from&&d<=p.to; }).sort(vByDay); return {p:p,V:V}; }
+  function g4(a,b,c,d){ return '<tr><th>'+a+'</th><td dir="auto">'+(has(b)?b:'—')+'</td><th>'+c+'</th><td dir="auto">'+(has(d)?d:'—')+'</td></tr>'; }
+  function sheet(v,k,n){
+    var p=D.pById[v.patientId]||{}, dt=(S.data.drugTests||[]).filter(function(t){ return t.visitId===v.id; })[0];
+    var vit=[['BP',v.bpSys||v.bpDia?(v.bpSys||'?')+'/'+(v.bpDia||'?')+' mmHg':''],['Pulse',has(v.pulse)?v.pulse+' bpm':''],['Temp',has(v.temp)?v.temp+' °C':''],['SpO2',has(v.spo2)?v.spo2+' %':''],['RBS',has(v.rbs)?v.rbs+' mg/dL':'']]
+      .filter(function(x){ return x[1]; }).map(function(x){ return x[0]+': <b>'+E(x[1])+'</b>'; }).join(' &nbsp;·&nbsp; ');
+    if(vit&&v.vitals) vit+=' &nbsp;('+E(v.vitals)+')';
+    var ws=v.workStatus==='Sick Leave'?'<b>Sick leave — '+E(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+'</b>'+(v.expectedReturn?' · expected return '+E(vdDate(v.expectedReturn)):'')+(v.actualReturn?' · returned '+E(vdDate(v.actualReturn)):''):(v.workStatus?'Back to work':'—');
+    var h='<span class="vsb-n">'+k+' / '+n+'</span>'+
+      '<table class="vd-t vsb-g">'+g4('Date',E(vdDate(v.date)),'Time',E(v.timeIn||'')+(v.timeOut?' → '+E(v.timeOut):''))+g4('Case No.',E(v.id),'Insurance',E(v.insurance))+'</table>'+
+      '<h4>Patient</h4><table class="vd-t">'+vdRow('Name','<b>'+E(v.patientName)+'</b>')+vdRow('Employee ID',E(v.empId))+vdRow('Patient file No.',E(v.patientId))+
+        vdRow('Job / Department',E([p.job,p.dept].filter(Boolean).join(' — ')))+vdRow('Age',has(v.age)?E(v.age):'')+(p.allergy?vdRow('Allergy','<span class="vsb-al">'+E(p.allergy)+'</span>'):'')+'</table>'+
+      '<h4>Examination</h4><table class="vd-t">'+vdRow('Complaint',E(v.complaint))+vdRow('Vital signs',vit)+vdRow('Medical system',E(v.system))+
+        vdRow('Diagnosis','<b>'+E(v.diagnosis)+'</b>'+(v.icd?' ('+E(v.icd)+')':''))+vdRow('Treatment / notes',v.notes?'<div class="vsb-pre">'+E(v.notes)+'</div>':'')+vdRow('Medications dispensed',E(enMeds(v.meds)))+'</table>'+
+      '<h4>Outcome</h4><table class="vd-t">'+vdRow('Work status',ws)+
+        (v.hospitalReferral==='Yes'?vdRow('Hospital referral',E(v.hospital)||'—'):'')+
+        (v.ambulance==='Yes'?vdRow('Ambulance',E(v.ambulanceTime||'—')+' → '+E(v.ambulanceHospital||'—')):'')+
+        (v.drugTest==='Yes'?vdRow('Drug test',dt?E(dt.result||'')+(dt.substance?' — '+E(dt.substance):''):'Requested'):'')+
+        vdRow('Recorded by',E(typeof userName==='function'?userName(v.createdBy):v.createdBy))+'</table>';
+    return vdSheet('Medical Examination Record',h,['Clinic Physician — name, signature and stamp']).replace('class="ps vd-sheet','class="ps vd-sheet vsb-sheet');
+  }
+  function cover(p,V){
+    var sick=V.filter(function(v){ return v.workStatus==='Sick Leave'; }).length, ref=V.filter(function(v){ return v.hospitalReferral==='Yes'||v.ambulance==='Yes'; }).length;
+    var rows=V.map(function(v,i){ return '<tr><td>'+(i+1)+'</td><td>'+E(vdDate(v.date))+'</td><td>'+E(v.id)+'</td><td dir="auto">'+E(v.patientName)+'</td><td>'+E(v.empId)+'</td><td dir="auto">'+E(v.diagnosis)+'</td></tr>'; }).join('');
+    var h='<div class="vsb-kpi"><div>Period<b>'+E(vdDate(p.from))+' – '+E(vdDate(p.to))+'</b></div><div>Cases<b>'+V.length+'</b></div><div>Sick leave<b>'+sick+'</b></div><div>Referrals / ambulance<b>'+ref+'</b></div></div>'+
+      '<table class="vd-t"><tr><th>#</th><th>Date</th><th>Case No.</th><th>Name</th><th>Employee ID</th><th>Diagnosis</th></tr>'+rows+'</table>';
+    return '<div class="ps vd-sheet vsb-cover notr" dir="ltr" lang="en">'+printHead('Medical Examination Records')+h+'<div class="vd-foot">'+E(setg('clinicName')||'MEDCALL')+' · MEDCALL · printed '+E(vdDate(today()))+'</div></div>';
+  }
+  /* each sheet carries its own header, so the running logo that the app puts in the page margin from page 2 on is left out for this batch only */
+  window.addEventListener('beforeprint',function(){ try{ var pa=document.getElementById('printArea');
+    if(pa&&pa.querySelector('.vsb-batch')&&typeof G8_LOGO_SHEET!=='undefined'&&G8_LOGO_SHEET&&G8_LOGO_SHEET.replaceSync){ G8_LOGO_SHEET.replaceSync('@page{margin:11mm 11mm 10mm 11mm}'); document.documentElement.setAttribute('data-g8logo',''); } }catch(e){} });
+  var hr=halfReport;
+  halfReport=function(){ var h=hr.apply(this,arguments);
+    try{ var a='<button class="btn" data-act="print">🖨 طباعة / PDF</button></div></div></div>', i=h.indexOf(a);
+      if(i>=0) h=h.slice(0,i)+'<button class="btn" data-act="vsb-print">📄 '+E(L3('كشوفات الفترة PDF','Visit sheets PDF','Карты приёма PDF'))+'</button>'+h.slice(i);
+    }catch(e){ console.error(e); }
+    return h; };
+  ACTIONS['vsb-print']=function(){
+    var r=period(); if(!r.V.length){ toast(L3('مفيش حالات في الفترة دي','No cases in this period','В этом периоде нет случаев')); return; }
+    toast(L3('بيتجهز '+r.V.length+' كشف… اختار «حفظ PDF» من شاشة الطباعة','Preparing '+r.V.length+' sheets… choose «Save as PDF» in the print dialog','Готовится '+r.V.length+'… выберите «Сохранить как PDF»'));
+    setTimeout(function(){ try{
+      var w=document.createElement('div'); w.className='vsb-batch';
+      w.innerHTML=cover(r.p,r.V)+r.V.map(function(v,k){ return sheet(v,k+1,r.V.length); }).join('');
+      printClean(w);
+    }catch(e){ console.error(e); toast(L3('حصل خطأ في تجهيز الكشوفات','Could not prepare the sheets','Не удалось подготовить')); } },60);
+  };
+}catch(e){ try{ console.error('VSB-1',e); }catch(e2){} } })();
+</script>
 </body>
 </html>
