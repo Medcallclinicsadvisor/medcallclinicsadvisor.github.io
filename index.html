@@ -21372,7 +21372,7 @@ function cbBanner(){
 (function(){ var p0=PAGES.visits; PAGES.visits=function(){ var h=p0.apply(this,arguments); try{ if(cbAdmin()) h='<div class="row no-print" style="margin-bottom:8px"><span class="sp"></span><button class="btn sm" data-act="case-by-bulk">👤 '+esc(cbML('تصحيح اللي سجّل الحالات','Fix who recorded cases','Исправить, кто записал случаи'))+'</button></div>'+h; }catch(e){ console.error(e); } return h; }; })();
 /* ==== end v121 CASEBY ==== */
 </script>
-<!-- PMS-2.3 (Periodic Medical Screening) -->
+<!-- PMS-2.4 (Periodic Medical Screening) -->
 <style>
 /* ===== PMS module — Periodic Medical Screening (screens + printed register) · PMS-2 ===== */
 .pms .tabs button .n{font-size:11px;opacity:.75;margin-inline-start:4px}
@@ -21600,7 +21600,7 @@ function pgHist(){
 }
 
 /* ---------- New screening (criteria form + preview) ---------- */
-function blankForm(){ var m=addDays(monthStart(today()),35).slice(0,7); return {id:'',rev:0,name:'',month:m,criteria:{types:['Employee','Contractor'],excludeMonths:6,skipRussiaSite:true,allowOverlap:false,fillUnknown:true,groups:[{nat:[],min:'',max:'',n:20,reserve:3}]}}; }
+function blankForm(){ var m=addDays(monthStart(today()),35).slice(0,7); return {id:'',rev:0,name:'',month:m,criteria:{types:['Employee','Contractor'],excludeMonths:6,skipRussiaSite:false,allowOverlap:false,fillUnknown:true,preferAge:40,avoidRepeat:true,groups:[{nat:[],min:'',max:'',n:20,reserve:3}]}}; }
 function F(){ var u=U(); if(!u.form) u.form=blankForm(); return u.form; }
 function pgNew(){
   if(!canManage()) return '';
@@ -21609,11 +21609,12 @@ function pgNew(){
     (P.list&&P.list.campaigns.length&&!f.id?'<button class="btn sm" data-act="pms-copylast">⟲ '+M('استنساخ شروط آخر حملة','Copy last campaign','Копировать прошлую')+'</button>':'')+'</div><div class="bd">';
   h+='<div class="grid g3">'+fld(M('اسم الحملة','Campaign name','Название'),'<input id="pf_name" value="'+esc(f.name)+'" placeholder="'+esc(M('فحص دوري ديسمبر','December screening','Осмотр декабрь'))+'">')+
      fld(M('الشهر','Month / Year','Месяц / Год'),'<input id="pf_month" type="month" value="'+esc(f.month)+'">')+
-     fld(M('فترة الاستبعاد (شهور)','Exclusion period (months)','Период исключения (мес.)'),'<input id="pf_ex" type="number" min="0" max="60" value="'+esc(c.excludeMonths)+'">')+'</div>';
+     fld(M('فترة الاستبعاد (شهور)','Exclusion period (months)','Период исключения (мес.)'),'<input id="pf_ex" type="number" min="0" max="60" value="'+esc(c.excludeMonths)+'">')+
+     fld(M('الأولوية للي سنهم أكبر من','Priority to people older than','Приоритет старше'),'<input id="pf_pa" type="number" min="0" max="99" value="'+esc(c.preferAge===undefined?40:(c.preferAge===null?'':c.preferAge))+'" placeholder="'+esc(M('فاضي = من غير أولوية','empty = no priority','пусто = без приоритета'))+'">')+'</div>';
   h+='<div class="row" style="gap:16px;flex-wrap:wrap;margin:8px 0">'+
      '<label><input type="checkbox" id="pf_tE"'+(c.types.indexOf('Employee')>=0?' checked':'')+'> '+M('موظفين','Employees','Сотрудники')+'</label>'+
      '<label><input type="checkbox" id="pf_tC"'+(c.types.indexOf('Contractor')>=0?' checked':'')+'> '+M('مقاولين','Contractors','Подрядчики')+'</label>'+
-     '<label><input type="checkbox" id="pf_ru"'+(c.skipRussiaSite?' checked':'')+'> '+M('استبعاد اللي شغالين في روسيا (موقع العمل، مش الجنسية)','Exclude people working in Russia (work site, not nationality)','Исключить работающих в России (место работы, не гражданство)')+'</label>'+
+     '<label><input type="checkbox" id="pf_ar"'+(c.avoidRepeat!==false?' checked':'')+'> '+M('تجنّب الأسماء اللي اتسحبت في حملات تانية','Avoid names already drawn in other campaigns','Избегать уже выбранных в других кампаниях')+'</label>'+
      '<label><input type="checkbox" id="pf_ov"'+(c.allowOverlap?' checked':'')+'> '+M('توزيع المتداخلين بين الفئات (لو الفئات متداخلة)','Distribute people who fit several groups','Распределять подходящих в несколько групп')+'</label>'+
      '<label><input type="checkbox" id="pf_fu"'+(c.fillUnknown!==false?' checked':'')+'> <b>'+M('كمّل العدد من اللي سنهم أو جنسيتهم مش متسجلة (تكتبها بعد السحب)','Complete the number from people whose age / nationality is not recorded (enter it after the draw)','Добрать из людей без возраста / гражданства (заполнить после выборки)')+'</b></label></div>';
   h+='<h4 style="margin:12px 0 6px">'+M('الفئات','Groups','Группы')+'</h4>';
@@ -21633,7 +21634,7 @@ function pgNew(){
 function readForm(){
   var f=F(), c=f.criteria; f.name=($('#pf_name')||{}).value||''; f.month=($('#pf_month')||{}).value||f.month;
   c.excludeMonths=Number(($('#pf_ex')||{}).value||0); c.types=[]; if($('#pf_tE')&&$('#pf_tE').checked) c.types.push('Employee'); if($('#pf_tC')&&$('#pf_tC').checked) c.types.push('Contractor');
-  c.skipRussiaSite=!!($('#pf_ru')&&$('#pf_ru').checked); c.allowOverlap=!!($('#pf_ov')&&$('#pf_ov').checked); c.fillUnknown=!!($('#pf_fu')&&$('#pf_fu').checked);
+  c.skipRussiaSite=false; c.avoidRepeat=!!($('#pf_ar')&&$('#pf_ar').checked); var pa=($('#pf_pa')||{}).value; c.preferAge=pa===''||pa===undefined?null:Number(pa); c.allowOverlap=!!($('#pf_ov')&&$('#pf_ov').checked); c.fillUnknown=!!($('#pf_fu')&&$('#pf_fu').checked);
   $$('.pms .grp').forEach(function(el){ var g=c.groups[Number(el.dataset.g)]; if(!g) return; g.nat=[].map.call(el.querySelectorAll('[data-nat]:checked'),function(x){ return x.dataset.nat; });
     ['min','max','n','reserve'].forEach(function(k){ var v=el.querySelector('[data-k="'+k+'"]').value; g[k]=v===''?'':Number(v); }); });
   return f;
@@ -21649,7 +21650,7 @@ ACTIONS['pms-preview']=function(){ var f=readForm(); var b=$('#pms_prev'); if(b)
 function prevHtml(){
   var p=P.prev; if(!p) return '';
   var ex=p.excluded, X=[[M('ملف مدموج','Merged file','Объединён'),ex.merged],[M('زائر / غير مسجل','Visitor / unregistered','Посетитель / не зарег.'),ex.notEmployee],[M('نوع مش مختار','Type not chosen','Тип не выбран'),ex.typeOff],
-    [M('ساب الشغل','Left the company','Уволен'),ex.left],[M('شغال في روسيا','Works in Russia','Работает в России'),ex.russiaSite],[M('مالوش رقم وظيفي','No employee ID','Нет таб. №'),ex.noEmpId],
+    [M('ساب الشغل','Left the company','Уволен'),ex.left],[M('مالوش رقم وظيفي','No employee ID','Нет таб. №'),ex.noEmpId],
     [M('اتفحص في فترة الاستبعاد','Screened in the exclusion period','Осмотрен в период исключения'),ex.examined],[M('في حملة تانية نفس الشهر','In another campaign this month','В другой кампании этого месяца'),ex.otherCampaign]].filter(function(x){ return x[1]; });
   var h='<div class="card" style="margin-top:12px"><div class="hd"><h3>'+M('المعاينة','Preview','Просмотр')+'</h3><span class="muted" style="font-size:12px">'+M('السن محسوب في','Age as of','Возраст на')+' '+esc(fd(p.ageAt))+'</span></div><div class="bd">';
   h+='<div class="kv" style="margin-bottom:10px"><b>'+M('اللي ينفع يدخلوا السحب','In the draw pool','В пуле выборки')+'</b><span><b>'+fmtN(p.poolSize)+'</b></span><b>'+M('السن مش معروف','Age unknown','Возраст неизвестен')+'</b><span class="'+(p.ageUnknown?'warn':'')+'">'+fmtN(p.ageUnknown)+'</span><b>'+M('الجنسية مش معروفة','Nationality unknown','Гражданство неизвестно')+'</b><span class="'+(p.natUnknown?'warn':'')+'">'+fmtN(p.natUnknown)+'</span></div>';
@@ -21705,7 +21706,7 @@ function campView(c,hq){
 }
 function critHtml(c){ c=c||{}; return '<table class="t" style="margin-top:6px"><tr><th>#</th><th>'+M('الجنسية','Nationality','Гражданство')+'</th><th>'+M('السن','Age','Возраст')+'</th><th>'+M('المطلوب','Required','Требуется')+'</th><th>'+M('احتياطي','Reserve','Резерв')+'</th></tr>'+(c.groups||[]).map(function(g,i){
   return '<tr><td>'+(i+1)+'</td><td>'+(g.nat&&g.nat.length?g.nat.map(natName).join('، '):M('الكل','All','Все'))+'</td><td>'+(g.min===null&&g.max===null?M('أي سن','Any','Любой'):(g.min===null?'≤ '+g.max:(g.max===null?'≥ '+g.min:g.min+'–'+g.max)))+'</td><td>'+g.n+'</td><td>'+g.reserve+'</td></tr>'; }).join('')+'</table>'+
-  '<div class="muted" style="font-size:12px;margin-top:4px">'+M('فترة الاستبعاد','Exclusion','Исключение')+': '+(c.excludeMonths||0)+' '+M('شهر','months','мес.')+' · '+M('الأنواع','Types','Типы')+': '+esc((c.types||[]).join(', '))+(c.skipRussiaSite?' · '+M('مستبعد موقع روسيا','Russia site excluded','Без работающих в России'):'')+(c.allowOverlap?' · '+M('توزيع المتداخلين','overlap distributed','пересечения распределены'):'')+'</div>'; }
+  '<div class="muted" style="font-size:12px;margin-top:4px">'+M('فترة الاستبعاد','Exclusion','Исключение')+': '+(c.excludeMonths||0)+' '+M('شهر','months','мес.')+' · '+M('الأنواع','Types','Типы')+': '+esc((c.types||[]).join(', '))+(c.preferAge!==null&&c.preferAge!==undefined?' · '+M('الأولوية لأكبر من','priority older than','приоритет старше')+' '+c.preferAge:'')+(c.avoidRepeat!==false?' · '+M('من غير تكرار','no repeats','без повторов'):'')+(c.allowOverlap?' · '+M('توزيع المتداخلين','overlap distributed','пересечения распределены'):'')+'</div>'; }
 ACTIONS['pms-reload']=function(el){ delete P.camp[el.dataset.id]; render(); };
 ACTIONS['pms-quick']=function(el){ U().quick=el.dataset.v==='1'; render(); };
 ACTIONS['pms-edit']=function(el){ var c=P.camp[el.dataset.id]; if(!c) return; var g=JSON.parse(JSON.stringify(c.criteria)); g.groups.forEach(function(x){ if(x.min===null) x.min=''; if(x.max===null) x.max=''; });
@@ -21755,8 +21756,9 @@ function regHtml(c,hq){
   show.forEach(function(r){
     var ro=!canR||!({Pending:1,'In Progress':1,Completed:1,Absent:1,Postponed:1,Refused:1})[r.status]||(r.status==='Completed'&&role()==='nurse'), na=r.na||{}, dis=ro?' disabled':'';
     var inp=function(k,cls,typ,extra){ var v=r[k]===null||r[k]===undefined?'':r[k]; return '<input data-k="'+k+'" class="'+(cls||'')+vcls(k,v)+'" type="'+(typ&&typ!=='number'?typ:'text')+'"'+(typ&&typ!=='number'?'':' inputmode="decimal" data-num="1" autocomplete="off"')+' value="'+esc(v)+'"'+(extra||'')+dis+'>'; };
-    var mi=(r.status==='Replaced'||r.status==='Void'?'':String(r.dataMissing||'')).split(',').filter(String), mm=mi.filter(function(k){ return k==='age'||k==='nat'; }), mis=mi.indexOf('mismatch')>=0, mgr=!hq&&canManage(), canRep=M_&&(c.status==='Drawn'||c.status==='Approved')&&(r.status==='Pending'||r.status==='Absent'||r.status==='Postponed'||r.status==='Refused');
+    var mi=(r.status==='Replaced'||r.status==='Void'?'':String(r.dataMissing||'')).split(',').filter(String), mm=mi.filter(function(k){ return k==='age'||k==='nat'; }), mis=mi.indexOf('mismatch')>=0, ng=mi.indexOf('natg')>=0, mgr=!hq&&canManage(), canRep=M_&&(c.status==='Drawn'||c.status==='Approved')&&(r.status==='Pending'||r.status==='Absent'||r.status==='Postponed'||r.status==='Refused');
     var tags=(mm.length?'<span class="mtag">⚠ '+M('ناقص','missing','нет')+': '+esc(mm.map(function(k){ return k==='age'?M('السن','age','возраст'):M('الجنسية','nationality','гражданство'); }).join(' + '))+(mgr?' <button class="btn sm" data-act="pms-fill" data-pid="'+esc(r.patientId)+'" data-m="'+esc(mm.join(','))+'">'+M('كمّل','Complete','Дополнить')+'</button>':'')+'</span>':'')+
+      (ng&&!mis?'<span class="mtag">ⓘ '+M('الجنسية متخمنة من الاسم','Nationality guessed from the name','Гражданство по имени')+(mgr?' <button class="btn sm" data-act="pms-fill" data-pid="'+esc(r.patientId)+'" data-m="nat">'+M('تأكيد','Confirm','Подтвердить')+'</button>':'')+'</span>':'')+
       (mis?'<span class="mtag bad">⚠ '+M('مش مطابق لشروط الفئة بعد التكميل','Does not match the group after completing','Не подходит группе')+(canRep?' <button class="btn sm" data-act="pms-replace" data-id="'+esc(c.id)+'" data-rid="'+esc(r.id)+'">⇄ '+M('استبدله','Replace','Заменить')+'</button>':'')+'</span>':'');
     var dEd=canR&&!ro, dv=r.examDate||'';
     h+='<tr data-rid="'+esc(r.id)+'" data-rev="'+r.rev+'" class="'+(r.status==='Completed'?'done':'')+'"><td class="idx">'+(r.serial||'—')+'</td>'+
@@ -22089,7 +22091,7 @@ function rptModal(build,brands){ var s=(P.list&&P.list.settings)||{};
 ACTIONS['pms-yprint']=function(){ if(!P.dash) return; var b=(P.list&&P.list.brand)||{}; rptModal(yearReport,[{logo:b.logoClient!==undefined?b.logoClient:setg('logoClient'),name:b.clinicName||setg('clinicName')||''}]); };
 ACTIONS['pmshq-print']=function(){ if(!P.hq) return; rptModal(hqReport,P.hq.clinics.filter(function(x){ return !x.error; }).map(function(x){ return {logo:(x.brand||{}).logoClient,name:x.clinic.name}; })); };
 window.pmsYearReport=yearReport; window.pmsHqReport=hqReport; window.pmsP=P;
-var PMS_VER='PMS-2.3'; window.pmsPrintHtml=printHtml;
+var PMS_VER='PMS-2.4'; window.pmsPrintHtml=printHtml;
 function logoWarn(list){ var miss=list.filter(function(x){ return !x.logo; }).map(function(x){ return x.name||'—'; }); return miss.length?'<div class="alert a" style="margin-top:8px">⚠ '+M('مفيش شعار للشركة المتعاقدة في إعدادات','No contracted-company logo in the Settings of','Нет логотипа заказчика в настройках')+' '+esc(miss.join('، '))+' — '+M('ارفعه من الإعدادات ← الشعارات قبل الطباعة.','upload it in Settings → Logos before printing.','загрузите его в настройках.')+'</div>':''; }
 ACTIONS['pms-print']=function(el){ var c=campOf(el); if(!c) return; var s=c.settings||{};
   openModal({title:M('طباعة الكشف / PDF','Print register / PDF','Печать журнала / PDF'),body:'<div class="grid g2">'+fld(M('النوع','Type','Тип'),'<select id="pp_m"><option value="blank">'+esc(L('blank'))+'</option><option value="done"'+(c.counts.completed?' selected':'')+'>'+esc(L('done'))+'</option></select>')+
