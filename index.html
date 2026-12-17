@@ -22173,7 +22173,9 @@ function perStats(cs){ var A={camps:cs.length,target:0,completed:0,inProgress:0,
   A.pct=A.target?Math.round(A.completed*1000/A.target)/10:0;
   var twice=Object.keys(emp).filter(function(e){ return emp[e]>1; }).length, distinct=Object.keys(emp).length;
   return {A:A,nat:nat,age:age,job:job,vit:vit,ab:ab,per:per,fu:fu,miss:miss,mon:mon,distinct:distinct,twice:twice}; }
-function perBundle(cs,f,t,o,only,emps){ var lg=o.lang, b=(P.list&&P.list.brand)||{};
+function perBundle(cs,f,t,o,only,emps){ var lg=o.lang, b0=(P.list&&P.list.brand)||{}, cs0=((cs.filter(function(c){ var x=c.settings||{}; return x.logoClient||x.logoMain||x.clientName; })[0]||cs[cs.length-1]||{}).settings)||{};
+  /* PMS-2.8: the statistics page uses the same logos and names as the campaigns' own registers (their settings), else the list's brand */
+  var b={logoMain:cs0.logoMain||b0.logoMain,logoClient:cs0.logoClient!==undefined&&cs0.logoClient!==''?cs0.logoClient:b0.logoClient,clinicName:cs0.clinicName||b0.clinicName,clientName:cs0.clientName||b0.clientName};
   return withLang(lg,function(){ var S_=perStats(cs), A=S_.A, clinic=b.clinicName||setg('clinicName')||'', VN={bpSys:M('الضغط الانقباضي','BP systolic','САД'),bpDia:M('الضغط الانبساطي','BP diastolic','ДАД'),hr:M('النبض','Pulse','Пульс'),rr:M('التنفس','Resp. rate','ЧДД'),spo2:M('الأكسجين %','SpO₂ %','SpO₂ %'),temp:M('الحرارة','Temperature','Темп.')};
     var cnt=function(o2,fn){ return Object.keys(o2).sort(function(a,b2){ return o2[b2]-o2[a]; }).map(function(k){ return [fn?fn(k):k,o2[k]]; }); };
     var cov=emps>0?Math.round(S_.distinct*1000/emps)/10:null;
