@@ -22069,7 +22069,7 @@ function printHtml(c,o){
   var used=cols.reduce(function(s,x){ return s+x[1]; },0); cols[cols.length-1][1]=271-used;
   if(o.noSig){ var sx=cols[cols.length-1][1]-26; cols[cols.length-1][1]=26; cols[2][1]+=Math.floor(sx/2); cols[4][1]+=sx-Math.floor(sx/2); }   /* PMS-2.9: the period file is a compilation, employees signed the monthly sheets already */
   /* header (PMS-2.1): MEDCALL logo top left, the contracted company's logo (this clinic's Settings) top right, title + clinic – month year in the middle, on every page */
-  var head=headHtml(lg,lm,[{logo:lc,name:client}],L('printTitle',lg),(clinic?clinic+' – ':'')+mon,'<span><b>'+esc(L('campaign',lg))+':</b> <span class="ltr">'+esc(c.id)+'</span></span><span>'+esc(done?L('done',lg):L('blank',lg))+'</span>');
+  var head=headHtml(lg,lm,[{logo:lc,name:client}],L('printTitle',lg),(clinic?clinic+' – ':'')+(o.periodLabel||mon),(o.periodLabel?'':'<span><b>'+esc(L('campaign',lg))+':</b> <span class="ltr">'+esc(c.id)+'</span></span>')+'<span>'+esc(done?L('done',lg):L('blank',lg))+'</span>');
   var thead='<colgroup>'+cols.map(function(x){ return '<col style="width:'+x[1]+'mm">'; }).join('')+'</colgroup><tr>'+cols.map(function(x){ return '<th>'+esc(x[0]==='sig'&&o.noSig?withLang(lg,function(){ return M('الحالة','Status','Статус'); }):L(x[0],lg))+'</th>'; }).join('')+'</tr>';
   var fdt=function(d){ if(!d) return ''; var p=String(d).split('-'); return p[2]+'/'+p[1]+'/'+p[0]; };
   var fit=function(t,a,b){ t=String(t||''); return t.length>b?' s2':(t.length>a?' s1':''); };   /* thresholds: see FIT below */   /* long names / job titles get a smaller font instead of being cut */
@@ -22080,7 +22080,7 @@ function printHtml(c,o){
   var h='<div class="pmsP" dir="'+(rtl?'rtl':'ltr')+'" lang="'+lg+'">', at=0;
   pages.forEach(function(n,pi){ var last=pi===pages.length-1, part=rows.slice(at,at+n); at+=n;
     h+='<div class="pg">'+head+'<table>'+thead+part.map(tr).join('')+(rows.length?'':'<tr style="height:'+rowH+'mm"><td colspan="11">—</td></tr>')+'</table>'+(last&&!o.noAp?ap:'')+
-      '<div class="ft"><span>'+esc(L('page',lg))+' '+(pi+1)+' '+esc(L('of',lg))+' '+pages.length+'</span><span class="mono">'+esc(c.id)+' · '+esc(PMS_VER)+'</span><span>'+esc(lg==='ar'?'تاريخ الفحص':(lg==='ru'?'Дата осмотра':'Exam date'))+': '+(exd?esc(fdt(exd)):'____________')+'</span></div></div>'; });
+      '<div class="ft"><span>'+esc(L('page',lg))+' '+(pi+1)+' '+esc(L('of',lg))+' '+pages.length+'</span><span class="mono">'+esc(o.footId||c.id)+' · '+esc(PMS_VER)+'</span><span>'+(o.periodLabel?esc(lg==='ar'?'الفترة':(lg==='ru'?'Период':'Period'))+': '+esc(o.periodLabel):esc(lg==='ar'?'تاريخ الفحص':(lg==='ru'?'Дата осмотра':'Exam date'))+': '+(exd?esc(fdt(exd)):'____________'))+'</span></div></div>'; });
   return h+'</div>';
 }
 var FIT=[38,48,40,58]; window.PMS_FIT=FIT;
@@ -22159,7 +22159,7 @@ function perRun(doPrint){ var p=perOpts(), msg=$('#pp_msg'), say=function(h){ if
         var b0=(P.list&&P.list.brand)||{};
         PER={key:key,html:perBundle(out,f,t,o,only,r[1]),name:('PMS '+(b0.clinicName||setg('clinicName')||'')+' '+f+(f!==t?' to '+t:'')).replace(/[^\w\u0600-\u06FF\u0400-\u04FF .-]+/g,' ').replace(/\s+/g,' ').trim()};
         var pv=$('#pp_pv'); if(pv){ pv.className='pms pvw'; pv.innerHTML=PER.html; }
-        say('<div class="alert g">✅ '+M('الملف جاهز','The file is ready','Файл готов')+' ('+out.length+' '+M('كشف','registers','журн.')+') — '+M('دوس «اطبع / PDF»، وفي نافذة الطباعة اختار «Save as PDF».','press «Print / PDF», then choose «Save as PDF» in the print window.','нажмите «Печать / PDF» и выберите «Сохранить как PDF».')+'</div>');
+        say('<div class="alert g">✅ '+M('الملف جاهز','The file is ready','Файл готов')+' ('+out.length+' '+M('حملة','campaigns','кампаний')+' · '+out.reduce(function(n,c){ return n+c.records.filter(function(r){ return ({Pending:1,'In Progress':1,Completed:1,Absent:1,Postponed:1,Refused:1})[r.status]; }).length; },0)+' '+M('موظف في كشف واحد','employees in one register','сотрудников в одном журнале')+') — '+M('دوس «اطبع / PDF»، وفي نافذة الطباعة اختار «Save as PDF».','press «Print / PDF», then choose «Save as PDF» in the print window.','нажмите «Печать / PDF» и выберите «Сохранить как PDF».')+'</div>');
         var bt=$('#modal [data-act="m-ok"]'); if(bt){ bt.disabled=false; try{ bt.focus(); }catch(e){} } });
     });
   }).catch(function(e){ say('<div class="alert r">'+esc(err(e))+'</div>'); }); }
@@ -22220,7 +22220,12 @@ function perBundle(cs,f,t,o,only,emps){ var lg=o.lang, b0=(P.list&&P.list.brand)
       '.pmsBundle .pl{font-size:9pt;font-weight:700}.pmsBundle .pv{font-size:20pt;font-weight:800;line-height:1.2;direction:ltr}.pmsBundle .ps{font-size:9pt;min-height:3.5mm;direction:ltr}'+
       '.pmsBundle .pbars{border:.3mm solid #000;border-radius:2mm;padding:2mm 3mm;margin-bottom:3mm;break-inside:avoid}.pmsBundle .pbt{font-size:10pt;font-weight:800;margin-bottom:1mm}.pmsBundle .pbr{display:flex;align-items:center;gap:3mm;font-size:9.5pt;height:5.5mm}.pmsBundle .pbm{width:18mm;direction:ltr}.pmsBundle .pbg{flex:1;height:3.2mm;border:.25mm solid #000;position:relative;overflow:hidden}.pmsBundle .pbg i{position:absolute;top:0;bottom:0;inset-inline-start:0;background:#0f766e;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pmsBundle .pbn{width:30mm;direction:ltr;text-align:end}'+
       '@page{@bottom-center{content:"'+(lg==='ar'?'صفحة ':(lg==='ru'?'Стр. ':'Page '))+'" counter(page) " / " counter(pages);font-size:8pt;color:#333}}</style>';
-    return '<div class="pmsBundle">'+css+st+regs.map(function(c,i){ return printHtml(c,Object.assign({},i===regs.length-1?fin:Object.assign({},o,{noAp:true}),{noSig:true})); }).join('')+'</div>'; }); }
+    return '<div class="pmsBundle">'+css+st+(regs.length?(function(){ var OK={Pending:1,'In Progress':1,Completed:1,Absent:1,Postponed:1,Refused:1}, all=[];
+      regs.forEach(function(c){ c.records.forEach(function(r){ if(OK[r.status]) all.push(Object.assign({},r,{_m:String(c.month||'')})); }); });
+      var key=function(r){ var d=String(r.examDate||'').slice(0,10); return (/^\d{4}-\d{2}-\d{2}$/.test(d)?d:r._m+'-32')+'|'+r._m+'|'+String(1e6+(Number(r.serial)||0)); };
+      all.sort(function(a,b){ var x=key(a), y=key(b); return x<y?-1:(x>y?1:0); }); all.forEach(function(r,i){ r.serial=i+1; });
+      var merged={id:'PMS-P'+f+'_'+t,month:t,records:all,settings:cs0,clinic:(regs[0]||{}).clinic};
+      return printHtml(merged,Object.assign({},fin,{noSig:true,periodLabel:per,footId:'PMS-P'+f+'_'+t})); })():'')+'</div>'; }); }
 function ppOpts(){ var o={mode:$('#pp_m').value,lang:$('#pp_l').value,advisor:$('#pp_a').value.trim(),hse:$('#pp_h').value.trim(),doctor:(($('#pp_d')||{}).value||'').trim(),nurse:(($('#pp_n')||{}).value||'').trim()}; pmsApKeep(o); if(o.mode!=='done'){ o.doctor=''; o.nurse=''; } return o; }
 /* PMS-2.8 (17 Dec 2026): the doctor and nurse on shift on the exam day are printed by themselves (from the roster);
    the advisor / OH&S head come from the PMS settings, else the last names typed on this device */
