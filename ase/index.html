@@ -7545,6 +7545,40 @@ function tripSegVal(id){ var r=$('#modal input[name="'+id+'"]:checked'); return 
 function tripSegSet(id,v){ $$('#modal #'+id+' input').forEach(function(r){ r.checked=r.value===v; r.closest('.lg-o').classList.toggle('on',r.checked); }); }
 /* trips in time order; where the ambulance is when no trip is open: the place the newest finished trip ended at */
 function tripsSorted(){ return lgAll().filter(function(r){ return r.type==='trip'; }).sort(function(a,b){ var x=a.date+' '+(lgData(a).outAt||''), y=b.date+' '+(lgData(b).outAt||''); return x<y?-1:(x>y?1:0); }); }
+/* n67 (17 Dec 2026): the odometer is checked against the reading BEFORE the typed time (server odoBefore_). When the
+   number is right but a time is off (leaving before the previous trip's recorded arrival, or a previous trip whose
+   arrival time was written late), the server only said «the reading is different». This says which time is wrong
+   and, for a small slip, moves «وقت التحرك» to the previous arrival so the user just checks and saves again. */
+function tripOdoGuard(rec,date,data){
+  if(!lgHas(data.odoOut)||!data.outAt||!date) return '';
+  var me=rec&&rec.id, pts=[];
+  lgAll().forEach(function(r){ if(r.id===me) return; var d=lgData(r);
+    if(r.type==='trip'){ if(lgHas(d.odoOut)) pts.push({k:r.date+' '+(d.outAt||'00:00'),v:Number(d.odoOut),r:r,w:'out'}); if(lgHas(d.odoBack)) pts.push({k:tripBackDate(r)+' '+(d.backAt||'00:00'),v:Number(d.odoBack),r:r,w:'back'}); }
+    if(r.type==='fuel'&&lgHas(d.odo)) pts.push({k:r.date+' '+(d.at||'00:00'),v:Number(d.odo),r:r,w:'fuel'}); });
+  pts.sort(function(x,y){ return x.k<y.k?-1:(x.k>y.k?1:x.v-y.v); });
+  var t=date+' '+data.outAt, o=Number(data.odoOut), bef=null;
+  pts.forEach(function(p){ if(p.k<=t) bef=p; });
+  if(!bef||bef.v===o) return '';
+  var min=function(k){ var p=k.slice(11).split(':'); return Number(p[0])*60+Number(p[1]); };
+  // the same reading is recorded a bit later as the arrival of a trip that left before this one
+  var same=pts.filter(function(p){ return p.v===o&&p.k>t&&p.w==='back'; })[0];
+  if(same){ var pd=lgData(same.r), pOut=same.r.date+' '+(pd.outAt||'00:00');
+    if(pOut<=t){
+      var late=same.k.slice(0,10)===date?min(same.k)-min(t):9999;
+      if(late>0&&late<=60){ var el=$('#modal #lg_o'); if(el) el.value=same.k.slice(11);
+        return tripML(['قراءة العداد ('+o+') صح، بس وقت التحرك ('+data.outAt+') قبل وصول الرحلة اللي قبلها ('+same.k.slice(11)+'). عدّلت وقت التحرك لـ '+same.k.slice(11)+' — راجعه ودوس حفظ تاني.',
+          'The odometer ('+o+') is right, but the departure time ('+data.outAt+') is before the previous trip arrived ('+same.k.slice(11)+'). The departure time was set to '+same.k.slice(11)+' — check it and save again.',
+          'Показание ('+o+') верное, но время выезда ('+data.outAt+') раньше прибытия предыдущей поездки ('+same.k.slice(11)+'). Время выезда исправлено на '+same.k.slice(11)+' — проверьте и сохраните ещё раз.']); }
+      return tripML(['قراءة العداد ('+o+') صح، بس الرحلة اللي طلعت '+fd(same.r.date)+' الساعة '+(pd.outAt||'')+' متسجل وصولها '+fd(same.k.slice(0,10))+' الساعة '+same.k.slice(11)+'، يعني بعد وقت الحركة دي. لو العربية رجعت قبل كده، صحّح وقت وصول الرحلة دي الأول وبعدين سجّل الحركة.',
+        'The odometer ('+o+') is right, but the trip that left '+fd(same.r.date)+' '+(pd.outAt||'')+' is recorded as arriving '+fd(same.k.slice(0,10))+' '+same.k.slice(11)+', after this movement. If it came back earlier, correct that arrival time first, then record this movement.',
+        'Показание ('+o+') верное, но поездка, выехавшая '+fd(same.r.date)+' '+(pd.outAt||'')+', записана с прибытием '+fd(same.k.slice(0,10))+' '+same.k.slice(11)+' — позже этого выезда. Если машина вернулась раньше, сначала исправьте время её прибытия.']); } }
+  // a trip still open (no arrival reading) before this one
+  var open=null; pts.forEach(function(p){ if(p.k<=t&&p.w==='out'&&!lgHas(lgData(p.r).odoBack)) open=p; });
+  if(open&&open===bef) return tripML(['فيه رحلة لسه مفتوحة (طلعت '+fd(open.r.date)+' الساعة '+(lgData(open.r).outAt||'')+' بعداد '+open.v+') من غير قراءة وصول. سجّل وصولها الأول، وبعدين الحركة دي.',
+    'A trip is still open (left '+fd(open.r.date)+' '+(lgData(open.r).outAt||'')+' at '+open.v+') with no arrival reading. Record its arrival first, then this movement.',
+    'Есть незакрытая поездка (выезд '+fd(open.r.date)+' '+(lgData(open.r).outAt||'')+', '+open.v+') без показания прибытия. Сначала запишите её прибытие.']);
+  return '';
+}
 function tripBackDate(r){ var d=lgData(r); return d.backAt&&d.outAt&&String(d.backAt)<String(d.outAt)?addDays(r.date,1):r.date; }
 /* after a shift change the next trip starts with the driver who took over */
 function tripNextDrv(){ var T=tripsSorted(), l=T[T.length-1], d=l&&lgData(l); return d&&d.why==='shift'&&d.drvNext?d.drvNext:''; }
@@ -7635,6 +7669,7 @@ function lgTripForm(id,pre){
         if(data.dest&&data.dest===data.from&&!(data.dest==='hosp'&&data.why==='case')){ mErr(tripML(['العربية رايحة نفس المكان اللي طالعة منه.','From and To are the same place.','«Откуда» и «Куда» — одно и то же место.'])); return; }
         if(!oldEnd&&!data.dest&&!data.to){ mErr(tripML(['اختار العربية رايحة فين.','Choose where the ambulance is going.','Выберите, куда едет машина.'])); return; }
 if(!data.drv){ mErr('اكتب اسم السواق.'); return; }
+        var og=tripOdoGuard(rec,mval('lg_d'),data); if(og){ mErr(og); return; }
         lgSave({id:rec?rec.id:'',type:'trip',date:mval('lg_d'),data:data}); },
       'lg-del':rec?lgDel(rec,LG.trip.t+' — '+fd(date)+' '+(d.outAt||'')):null}});
 }
