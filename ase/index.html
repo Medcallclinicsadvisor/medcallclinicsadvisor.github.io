@@ -16940,7 +16940,8 @@ function g8PrintLogoCss(rtl){ var src=g8LogoSrc(); if(!src) return '';
 var G8_LOGO_SHEET=null;
 function g8PrintLogo(){ try{
   var pa=document.getElementById('printArea'), sh=document.body.classList.contains('printing-clean')&&pa&&(pa.querySelector('.ps,.draw-sheet')||pa.firstElementChild);
-  var rtl=sh&&sh.getAttribute('dir')?sh.getAttribute('dir')==='rtl':LANG==='ar', css=g8PrintLogoCss(rtl);   /* the sheet's own direction, else the app's */
+  var rtl=sh&&sh.getAttribute('dir')?sh.getAttribute('dir')==='rtl':LANG==='ar', own=!!(sh&&pa.querySelector('.pmsP')), css=own?'':g8PrintLogoCss(rtl);   /* PMS-2.7: PMS sheets repeat their own logo header on every page */
+  if(!css&&G8_LOGO_SHEET&&document.adoptedStyleSheets) document.adoptedStyleSheets=document.adoptedStyleSheets.filter(function(x){ return x!==G8_LOGO_SHEET; });   /* the sheet's own direction, else the app's */
   document.documentElement.setAttribute('data-g8logo',css?(rtl?'rtl':'ltr'):'');
   /* a constructed style sheet (adoptedStyleSheets), last in the cascade so its page margins win over an earlier @page of the same
      print; browsers without them (and the test DOM) get none rather than a sheet they cannot read */
@@ -21577,7 +21578,7 @@ function pgDash(){
   if(!P.list){ ask('list',loadList(true)); return pending('list'); }
   var d=P.dash, open=P.list.campaigns.filter(function(c){ return c.status!=='Closed'&&c.status!=='Cancelled'; }), mi=d.missing||{};
   var last=open.filter(function(c){ return c.status==='Approved'; })[0]||open[0];
-  var h='<div class="row" style="margin-bottom:10px;gap:8px;align-items:center"><b>'+M('السنة','Year','Год')+'</b> '+yearSel()+'<span class="sp"></span><button class="btn sm" data-act="pms-yprint">🖨 '+M('طباعة التقرير الشهري والسنوي','Print monthly & annual report','Печать отчёта')+'</button>'+(canManage()?' <button class="btn sm" data-act="pms-tab" data-t="new">＋ '+L('nw')+'</button>':'')+'</div>';
+  var h='<div class="row" style="margin-bottom:10px;gap:8px;align-items:center"><b>'+M('السنة','Year','Год')+'</b> '+yearSel()+'<span class="sp"></span><button class="btn sm" data-act="pms-yprint">🖨 '+M('طباعة التقرير الشهري والسنوي','Print monthly & annual report','Печать отчёта')+'</button> <button class="btn sm" data-act="pms-pprint">📑 '+M('ملف فترة (كشوفات + إحصائيات)','Period file (registers + statistics)','Файл за период')+'</button>'+(canManage()?' <button class="btn sm" data-act="pms-tab" data-t="new">＋ '+L('nw')+'</button>':'')+'</div>';
   if(last) h+='<div class="pmsHero"><div><div class="ph-l">'+M('آخر حملة مفتوحة','Latest open campaign','Последняя открытая')+'</div><div class="ph-n">'+esc(last.name)+' '+st(last.status)+'</div><div class="muted mono" style="font-size:11px;margin-top:2px">'+esc(last.id)+' · '+esc(my(last.month))+'</div></div>'+
     heroBar(last.counts)+'<button class="btn pri" data-act="pms-open" data-id="'+esc(last.id)+'">▶ '+M('استكمال الحملة','Continue','Продолжить')+'</button></div>';
   if(canManage()&&(mi.age||mi.nat||mi.empId)) h+='<div class="alert a" style="margin-bottom:10px">⚠ '+[mi.age?mi.age+' '+M('موظف سنهم مش معروف','employees with unknown age','сотрудников без возраста'):'',mi.nat?mi.nat+' '+M('جنسيتهم مش معروفة','with unknown nationality','без гражданства'):'',mi.empId?mi.empId+' '+M('من غير رقم وظيفي','without employee ID','без таб. №'):''].filter(String).join(' · ')+' — '+M('السحب بيكمّل بيهم العدد لو ناقص، وتكتب بياناتهم من الكشف بعد السحب.','the draw uses them to complete the number when needed; fill their data in the register after the draw.','выборка добирает ими число; данные заполняются в списке после выборки.')+' <button class="btn sm" data-act="pms-tab" data-t="miss">'+M('كمّلهم','Complete them','Дополнить')+'</button></div>';
@@ -21883,7 +21884,7 @@ function quickHtml(c){
       '<div class="who"><div class="id mono">'+esc(r.empId)+'</div><div><b style="font-size:17px">'+esc(r.name)+'</b><div class="muted" style="font-size:13px">'+esc(r.job||'—')+' · '+(r.age===''||r.age===null?'—':r.age+M(' سنة',' y',' л.'))+' · '+esc(natName(r.nationality))+'</div></div></div>'+
       (d.mark||r.status==='Absent'||r.status==='Postponed'||r.status==='Refused'?'<div class="alert a">'+st(d.mark||r.status)+'</div>':'')+
       '<div class="row" style="gap:8px;align-items:center;margin:10px 0 6px;flex-wrap:wrap"><h4 style="margin:0">'+esc(L('vit'))+'</h4><span class="sp"></span><button class="btn sm" data-act="pms-q-normal" title="'+esc(M('يملا الخمس قياسات بقيم طبيعية ثابتة بعد تأكيد — استخدمه بس لو القياسات فعلًا طبيعية','Fills the five with fixed normal values after a confirmation — only if they really are normal','Заполнить нормой после подтверждения'))+'">✅ '+M('كله طبيعي','All normal','Всё в норме')+'</button></div>'+legend()+'<div class="vit">'+v('bpSys',M('الضغط الانقباضي','BP systolic','АД сист.'),' min="50" max="280"')+v('bpDia',M('الضغط الانبساطي','BP diastolic','АД диаст.'),' min="20" max="180"')+v('hr',L('hr'))+v('rr',L('rr'))+v('spo2',L('spo2'))+v('temp',L('temp'),' step="0.1"')+'</div>'+
-      '<div class="grid g3" style="margin-top:10px">'+fld(L('date'),'<input data-q="examDate" type="date" max="'+today()+'" value="'+esc(val('examDate')||today())+'">')+fld(M('ملاحظات','Notes','Примечания'),'<input data-q="notes" value="'+esc(val('notes'))+'">')+'<div><label class="f">&nbsp;</label><label><input type="checkbox" data-q="followUp"'+(val('followUp')==='Yes'?' checked':'')+'> '+M('محتاج متابعة','Requires follow-up','Требует наблюдения')+'</label></div></div>'+
+      '<div class="grid g3" style="margin-top:10px">'+fld(L('date'),'<input data-q="examDate" type="date" lang="en" max="'+today()+'" value="'+esc(val('examDate')||U().day||today())+'">')+fld(M('ملاحظات','Notes','Примечания'),'<input data-q="notes" value="'+esc(val('notes'))+'">')+'<div><label class="f">&nbsp;</label><label><input type="checkbox" data-q="followUp"'+(val('followUp')==='Yes'?' checked':'')+'> '+M('محتاج متابعة','Requires follow-up','Требует наблюдения')+'</label></div></div>'+
       '<button class="btn pri" style="width:100%;margin-top:12px;font-size:16px;padding:12px" data-act="pms-q-save">💾 '+esc(L('saveNext'))+'</button>'+
       '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="muted" style="font-size:12px">'+M('أو علّمه:','Or mark as:','Или отметить:')+'</span>'+['Absent','Postponed','Refused'].map(function(k){ return '<button class="btn sm" data-act="pms-q-mark" data-m="'+k+'">'+esc(stName(k))+'</button>'; }).join('')+'</div></div></div>'; }
   return h+'</div>';
@@ -22074,7 +22075,7 @@ function printHtml(c,o){
   var tr=function(r){ var v=function(x){ return done&&x!==''&&x!==null&&x!==undefined?esc(x):''; };
     return '<tr style="height:'+rowH+'mm"><td>'+esc(r.serial||'')+'</td><td class="dt">'+(done?esc(fdt(r.examDate)):'')+'</td><td class="nm"><div class="cl'+fit(r.name,FIT[0],FIT[1])+'">'+esc(r.name)+'</div></td><td class="mono">'+esc(r.empId)+'</td><td class="jb"><div class="cl'+fit(r.job,FIT[2],FIT[3])+'">'+esc(r.job||'')+'</div></td>'+
       '<td>'+(done&&r.bpSys!==''&&r.bpSys!==null&&r.bpSys!==undefined?esc(r.bpSys+'/'+r.bpDia):(done?'':'&nbsp;/&nbsp;'))+'</td><td>'+v(r.hr)+'</td><td>'+v(r.rr)+'</td><td>'+v(r.spo2)+'</td><td>'+v(r.temp)+'</td><td class="sg">'+(done&&r.status!=='Completed'&&r.status!=='In Progress'?'<small>'+esc(stName(r.status))+'</small>':'')+'</td></tr>'; };
-  var ap='<div class="ap">'+[['apDoc',''],['apNur',''],['apAdv',o.advisor||''],['apHse',o.hse||'']].map(function(a){ return '<div class="bx"><h4>'+esc(L(a[0],lg))+'</h4><div class="ln"><b>'+esc(L('apName',lg))+':</b><span>'+esc(a[1])+'</span></div><div class="ln sg"><b>'+esc(L('apSig',lg))+':</b></div><div class="ln"><b>'+esc(L('apDate',lg))+':</b></div></div>'; }).join('')+'</div>';
+  var ap='<div class="ap">'+[['apDoc',o.doctor||''],['apNur',o.nurse||''],['apAdv',o.advisor||''],['apHse',o.hse||'']].map(function(a){ return '<div class="bx"><h4>'+esc(L(a[0],lg))+'</h4><div class="ln"><b>'+esc(L('apName',lg))+':</b><span>'+esc(a[1])+'</span></div><div class="ln sg"><b>'+esc(L('apSig',lg))+':</b></div><div class="ln"><b>'+esc(L('apDate',lg))+':</b></div></div>'; }).join('')+'</div>';
   var h='<div class="pmsP" dir="'+(rtl?'rtl':'ltr')+'" lang="'+lg+'">', at=0;
   pages.forEach(function(n,pi){ var last=pi===pages.length-1, part=rows.slice(at,at+n); at+=n;
     h+='<div class="pg">'+head+'<table>'+thead+part.map(tr).join('')+(rows.length?'':'<tr style="height:'+rowH+'mm"><td colspan="11">—</td></tr>')+'</table>'+(last?ap:'')+
@@ -22112,16 +22113,116 @@ function rptModal(build,brands){ var s=(P.list&&P.list.settings)||{};
 ACTIONS['pms-yprint']=function(){ if(!P.dash) return; var b=(P.list&&P.list.brand)||{}; rptModal(yearReport,[{logo:b.logoClient!==undefined?b.logoClient:setg('logoClient'),name:b.clinicName||setg('clinicName')||''}]); };
 ACTIONS['pmshq-print']=function(){ if(!P.hq) return; rptModal(hqReport,P.hq.clinics.filter(function(x){ return !x.error; }).map(function(x){ return {logo:(x.brand||{}).logoClient,name:x.clinic.name}; })); };
 window.pmsYearReport=yearReport; window.pmsHqReport=hqReport; window.pmsP=P;
-var PMS_VER='PMS-2.4'; window.pmsPrintHtml=printHtml;
+var PMS_VER='PMS-2.7'; window.pmsPrintHtml=printHtml;
 function logoWarn(list){ var miss=list.filter(function(x){ return !x.logo; }).map(function(x){ return x.name||'—'; }); return miss.length?'<div class="alert a" style="margin-top:8px">⚠ '+M('مفيش شعار للشركة المتعاقدة في إعدادات','No contracted-company logo in the Settings of','Нет логотипа заказчика в настройках')+' '+esc(miss.join('، '))+' — '+M('ارفعه من الإعدادات ← الشعارات قبل الطباعة.','upload it in Settings → Logos before printing.','загрузите его в настройках.')+'</div>':''; }
-ACTIONS['pms-print']=function(el){ var c=campOf(el); if(!c) return; var s=c.settings||{};
+ACTIONS['pms-print']=function(el){ var c=campOf(el); if(!c) return; var s=pmsApDefaults(c); setTimeout(function(){ pmsFillShift(c,'#pp_l'); },0);
   openModal({title:M('طباعة الكشف / PDF','Print register / PDF','Печать журнала / PDF'),body:'<div class="grid g2">'+fld(M('النوع','Type','Тип'),'<select id="pp_m"><option value="blank">'+esc(L('blank'))+'</option><option value="done"'+(c.counts.completed?' selected':'')+'>'+esc(L('done'))+'</option></select>')+
     fld(M('لغة الكشف','Language','Язык'),'<select id="pp_l"><option value="ar"'+(LANG==='ar'?' selected':'')+'>العربية</option><option value="en"'+(LANG==='en'?' selected':'')+'>English</option><option value="ru"'+(LANG==='ru'?' selected':'')+'>Русский</option></select>')+
-    fld(L('apAdv'),'<input id="pp_a" value="'+esc(s.advisor||'')+'">')+fld(L('apHse'),'<input id="pp_h" value="'+esc(s.hse||'')+'">')+'</div><div class="muted" style="font-size:12px;margin-top:8px">'+M('للـ PDF: اختار «Save as PDF» في نافذة الطباعة. المقاس A4 بالعرض.','For PDF choose «Save as PDF» in the print window. Size A4 landscape.','Для PDF выберите «Сохранить как PDF». A4 альбомная.')+'</div>'+logoWarn([{logo:s.logoClient!==undefined?s.logoClient:setg('logoClient'),name:s.clinicName||(c.clinic&&c.clinic.name)||''}])+'<div id="pp_pv"></div>',size:'lg',
+    fld(L('apAdv'),'<input id="pp_a" value="'+esc(s.advisor||'')+'">')+fld(L('apHse'),'<input id="pp_h" value="'+esc(s.hse||'')+'">')+fld(L('apDoc'),'<input id="pp_d" value="">')+fld(L('apNur'),'<input id="pp_n" value="">')+'</div><div class="muted" id="pp_sh" style="font-size:12px;margin-top:4px"></div><div class="muted" style="font-size:12px;margin-top:8px">'+M('للـ PDF: اختار «Save as PDF» في نافذة الطباعة. المقاس A4 بالعرض.','For PDF choose «Save as PDF» in the print window. Size A4 landscape.','Для PDF выберите «Сохранить как PDF». A4 альбомная.')+'</div>'+logoWarn([{logo:s.logoClient!==undefined?s.logoClient:setg('logoClient'),name:s.clinicName||(c.clinic&&c.clinic.name)||''}])+'<div id="pp_pv"></div>',size:'lg',
     actions:{'m-ok':function(){ var o=ppOpts(); closeModal(); var d=document.createElement('div'); d.innerHTML=printHtml(c,o); printClean(d.firstChild,true); },
       'm-pv':function(){ var o=ppOpts(), b=$('#pp_pv'); if(b){ b.className='pms pvw'; b.innerHTML=printHtml(c,o); } }},
     footer:'<button class="btn" data-act="mclose">'+M('إلغاء','Cancel','Отмена')+'</button><button class="btn" data-act="m-pv">👁 '+M('معاينة','Preview','Просмотр')+'</button><button class="btn pri" data-act="m-ok">🖨 '+M('طباعة','Print','Печать')+'</button>'}); };
-function ppOpts(){ return {mode:$('#pp_m').value,lang:$('#pp_l').value,advisor:$('#pp_a').value.trim(),hse:$('#pp_h').value.trim()}; }
+
+/* PMS-2.7 (17 Dec 2026): one PDF for a period (from month .. to month): statistics first, then every campaign's filled register */
+function perMonths(a,b){ return a&&b&&a<=b; }
+ACTIONS['pms-pprint']=function(){ var y=U().year||today().slice(0,4), s=pmsApDefaults(null), m0=y+'-01', m1=today().slice(0,7); if(m1.slice(0,4)!==y) m1=y+'-12';
+  openModal({title:M('ملف فترة — كل الكشوفات + إحصائيات','Period file — all registers + statistics','Файл за период'),size:'lg',body:'<div class="grid g2">'+
+    fld(M('من شهر','From month','С месяца'),'<input id="pp_f" type="month" value="'+m0+'">')+fld(M('لحد شهر','To month','По месяц'),'<input id="pp_t" type="month" value="'+m1+'">')+
+    fld(M('لغة الملف','Language','Язык'),'<select id="pp_l"><option value="ar"'+(LANG==='ar'?' selected':'')+'>العربية</option><option value="en"'+(LANG==='en'?' selected':'')+'>English</option><option value="ru"'+(LANG==='ru'?' selected':'')+'>Русский</option></select>')+
+    fld(M('المحتوى','Content','Содержимое'),'<select id="pp_c"><option value="all">'+M('الإحصائيات + كل الكشوفات','Statistics + all registers','Статистика + журналы')+'</option><option value="st">'+M('الإحصائيات بس','Statistics only','Только статистика')+'</option></select>')+
+    fld(L('apAdv'),'<input id="pp_a" value="'+esc(s.advisor||'')+'">')+fld(L('apHse'),'<input id="pp_h" value="'+esc(s.hse||'')+'">')+'</div>'+
+    '<div class="muted" style="font-size:12px;margin-top:8px">'+M('بيجمع الحملات المعتمدة والمقفولة اللي شهرها في الفترة دي. للـ PDF: اختار «Save as PDF» في نافذة الطباعة.','Collects approved and closed campaigns whose month is in the period. For PDF choose «Save as PDF».','Собирает утверждённые и закрытые кампании за период.')+'</div><div id="pp_msg"></div><div id="pp_pv"></div>',
+    actions:{'m-ok':function(){ perRun(true); },'m-pv':function(){ perRun(false); }},
+    footer:'<button class="btn" data-act="mclose">'+M('إلغاء','Cancel','Отмена')+'</button><button class="btn" data-act="m-pv">👁 '+M('معاينة','Preview','Просмотр')+'</button><button class="btn pri" data-act="m-ok">🖨 '+M('طباعة / PDF','Print / PDF','Печать / PDF')+'</button>'}); };
+function perRun(doPrint){ var f=$('#pp_f').value, t=$('#pp_t').value, o={lang:$('#pp_l').value,advisor:$('#pp_a').value.trim(),hse:$('#pp_h').value.trim(),mode:'done'}, only=$('#pp_c').value==='st', msg=$('#pp_msg');
+  var say=function(h){ if(msg) msg.innerHTML=h; };
+  if(!perMonths(f,t)) return say('<div class="alert r">'+M('اختار شهر البداية قبل شهر النهاية','Pick a start month before the end month','Начало раньше конца')+'</div>');
+  var ys=[]; for(var y=Number(f.slice(0,4));y<=Number(t.slice(0,4));y++) ys.push(String(y));
+  say('<div class="muted">⏳ '+M('بيجمع الحملات…','Collecting campaigns…','Сбор…')+'</div>');
+  Promise.all(ys.map(function(y){ return call('api_getScrList',y); })).then(function(ls){ var seen={}, list=[];
+    ls.forEach(function(l){ ((l&&l.campaigns)||[]).forEach(function(c){ if(seen[c.id]) return; seen[c.id]=1; var m=String(c.month||''); if(m>=f&&m<=t&&(c.status==='Approved'||c.status==='Closed')) list.push(c); }); });
+    list.sort(function(a,b){ return String(a.month).localeCompare(String(b.month))||String(a.id).localeCompare(String(b.id)); });
+    if(!list.length) return say('<div class="alert">'+M('مفيش حملات معتمدة أو مقفولة في الفترة دي','No approved or closed campaigns in this period','Нет кампаний за период')+'</div>');
+    var n=0; say('<div class="muted">⏳ '+M('بيحمّل الكشوفات','Loading registers','Загрузка')+' 0 / '+list.length+'</div>');
+    var one=function(c){ return loadCamp(c.id,false).then(function(r){ n++; say('<div class="muted">⏳ '+M('بيحمّل الكشوفات','Loading registers','Загрузка')+' '+n+' / '+list.length+'</div>'); return r; }); };
+    var out=[], ch=Promise.resolve(); list.forEach(function(c){ ch=ch.then(function(){ return one(c).then(function(r){ out.push(r); }); }); });
+    pmsApKeep(o); var ly=t.slice(0,4); return ch.then(function(){ var ds=out.map(pmsExd).filter(Boolean).sort(); return ds.length?pmsRoster(addDays(ds[0],-1),ds[ds.length-1]):null; }).then(function(){ return call('api_getScrDash',ly).then(function(d){ return Number(d&&d.coverage&&d.coverage.employees)||0; },function(){ return 0; }); }).then(function(emps){ var html=perBundle(out,f,t,o,only,emps); say('');
+      if(doPrint){ closeModal(); var d=document.createElement('div'); d.innerHTML=html; var b0=(P.list&&P.list.brand)||{}, t0=document.title; document.title=('PMS '+(b0.clinicName||setg('clinicName')||'')+' '+f+(f!==t?' to '+t:'')).replace(/[^\w\u0600-\u06FF\u0400-\u04FF .-]+/g,' ').replace(/\s+/g,' ').trim();
+        var back=function(){ document.title=t0; window.removeEventListener('afterprint',back); }; window.addEventListener('afterprint',back); setTimeout(back,120000); printClean(d.firstChild,true); }
+      else { var b=$('#pp_pv'); if(b){ b.className='pms pvw'; b.innerHTML=html; } } });
+  }).catch(function(e){ say('<div class="alert r">'+esc(err(e))+'</div>'); }); }
+function perFU(r){ return r.followUp==='Yes'||r.followUp===true; }
+var AGEB=['< 30','30–39','40–49','50+','?'];
+function perStats(cs){ var A={camps:cs.length,target:0,completed:0,inProgress:0,absent:0,postponed:0,refused:0,replaced:0,pending:0,followUp:0}, nat={}, age={}, job={}, emp={}, vit={}, ab={}, per=[], fu=[], miss=[], mon={};
+  var VK=['bpSys','bpDia','hr','rr','spo2','temp'];
+  cs.forEach(function(c){ var k={target:0,completed:0,absent:0,postponed:0,refused:0,replaced:0,followUp:0};
+    c.records.forEach(function(r){ var s=r.status;
+      if(s==='Replaced'){ k.replaced++; return; } if(!({Pending:1,'In Progress':1,Completed:1,Absent:1,Postponed:1,Refused:1})[s]) return;
+      k.target++; if(s==='Completed') k.completed++; else if(s==='In Progress') A.inProgress++; else if(s==='Absent') k.absent++; else if(s==='Postponed') k.postponed++; else if(s==='Refused') k.refused++; else A.pending++;
+      if(s==='Absent'||s==='Postponed'||s==='Refused') miss.push([my(c.month),r.name||'',r.empId||'',r.job||'',stName(s),r.reason||r.notes||'']);
+      if(s!=='Completed'&&s!=='In Progress') return;
+      if(perFU(r)){ k.followUp++; fu.push([dmy(String(r.examDate||'').slice(0,10)),r.name||'',r.empId||'',r.notes||'']); }
+      var nk=r.nationality||'?'; nat[nk]=(nat[nk]||0)+1;
+      var a=Number(r.age), ak=(r.age===''||r.age===null||r.age===undefined||isNaN(a))?'?':(a<30?'< 30':a<40?'30–39':a<50?'40–49':'50+'); age[ak]=(age[ak]||0)+1;
+      var jk=String(r.job||'—').trim()||'—'; job[jk]=(job[jk]||0)+1;
+      var ek=String(r.empId||r.patientId||r.id); emp[ek]=(emp[ek]||0)+1;
+      VK.forEach(function(v){ var x=r[v]; if(x===''||x===null||x===undefined) return; x=Number(x); if(isNaN(x)) return; var o=vit[v]||(vit[v]={n:0,s:0,lo:x,hi:x}); o.n++; o.s+=x; if(x<o.lo) o.lo=x; if(x>o.hi) o.hi=x; if(abn(v,x)) ab[v]=(ab[v]||0)+1; }); });
+    for(var q in k) A[q]+=k[q]; k.pct=k.target?Math.round(k.completed*1000/k.target)/10:0;
+    var mm=mon[c.month]||(mon[c.month]={target:0,completed:0}); mm.target+=k.target; mm.completed+=k.completed;
+    per.push([c.name||c.id,my(c.month),k.target,k.completed,k.pct+'%',k.absent,k.postponed,k.refused,k.replaced,k.followUp]); });
+  A.pct=A.target?Math.round(A.completed*1000/A.target)/10:0;
+  var twice=Object.keys(emp).filter(function(e){ return emp[e]>1; }).length, distinct=Object.keys(emp).length;
+  return {A:A,nat:nat,age:age,job:job,vit:vit,ab:ab,per:per,fu:fu,miss:miss,mon:mon,distinct:distinct,twice:twice}; }
+function perBundle(cs,f,t,o,only,emps){ var lg=o.lang, b=(P.list&&P.list.brand)||{};
+  return withLang(lg,function(){ var S_=perStats(cs), A=S_.A, clinic=b.clinicName||setg('clinicName')||'', VN={bpSys:M('الضغط الانقباضي','BP systolic','САД'),bpDia:M('الضغط الانبساطي','BP diastolic','ДАД'),hr:M('النبض','Pulse','Пульс'),rr:M('التنفس','Resp. rate','ЧДД'),spo2:M('الأكسجين %','SpO₂ %','SpO₂ %'),temp:M('الحرارة','Temperature','Темп.')};
+    var cnt=function(o2,fn){ return Object.keys(o2).sort(function(a,b2){ return o2[b2]-o2[a]; }).map(function(k){ return [fn?fn(k):k,o2[k]]; }); };
+    var cov=emps>0?Math.round(S_.distinct*1000/emps)/10:null;
+    var box=function(lbl,val,sub,cl){ return '<div class="pb'+(cl?' '+cl:'')+'"><div class="pl">'+esc(lbl)+'</div><div class="pv">'+esc(val)+'</div><div class="ps">'+esc(sub||'')+'</div></div>'; };
+    var kp='<div class="pkp">'+box(M('اتفحصوا من المستهدف','Examined of target','Осмотрено из цели'),A.completed+' / '+A.target,A.pct+'%','hl')+
+      box(M('التغطية من الموظفين','Workforce coverage','Охват персонала'),cov===null?'—':cov+'%',cov===null?M('عدد الموظفين مش متاح','Headcount not available','Нет данных'):S_.distinct+' '+M('من','of','из')+' '+emps)+
+      box(M('غايبين / مؤجلين / رفضوا','Absent / postponed / refused','Отсутств. / отлож. / отказ'),String(A.absent+A.postponed+A.refused),A.absent+' · '+A.postponed+' · '+A.refused)+
+      box(M('محتاجين متابعة','Need follow-up','Наблюдение'),String(A.followUp),'','wn')+'</div>';
+    var ms=Object.keys(S_.mon).sort(), bars='<div class="pbars"><div class="pbt">'+esc(M('نسبة الإنجاز كل شهر','Completion by month','Выполнение по месяцам'))+'</div>'+ms.map(function(m){ var x=S_.mon[m], p=x.target?Math.round(x.completed*100/x.target):0; return '<div class="pbr"><span class="pbm">'+esc(my(m))+'</span><span class="pbg"><i style="width:'+p+'%"></i></span><span class="pbn">'+p+'% <small>('+x.completed+'/'+x.target+')</small></span></div>'; }).join('')+'</div>';
+    var body=kp+bars+'<div class="sec"><h3>'+esc(M('الملخص','Summary','Сводка'))+'</h3>'+tbl([M('عدد الحملات','Campaigns','Кампаний'),M('المستهدف','Target','Цель'),M('اتفحصوا','Completed','Осмотрено'),'%',M('جزء من القياسات','In progress','В процессе'),M('غايبين','Absent','Отсутств.'),M('مؤجلين','Postponed','Отложено'),stName('Refused'),M('استبدالات','Replaced','Замены'),M('متابعة','Follow-up','Наблюд.')],[[A.camps,A.target,A.completed,A.pct+'%',A.inProgress,A.absent,A.postponed,A.refused,A.replaced,A.followUp]])+
+      '<div style="height:2mm"></div>'+tbl([M('موظفين مختلفين اتفحصوا','Different employees examined','Разных осмотрено'),M('إجمالي الموظفين المسجلين حاليًا','Employees registered now','Сотрудников сейчас'),M('التغطية','Coverage','Охват'),M('اتفحصوا أكتر من مرة في الفترة','Examined more than once','Более одного раза')],[[S_.distinct,emps>0?emps:'—',cov===null?'—':cov+'%',S_.twice]])+'</div>'+
+      '<div class="sec"><h3>'+esc(M('الحملات','Campaigns','Кампании'))+'</h3>'+tbl([L('campaign'),L('month'),M('المستهدف','Target','Цель'),M('اتفحصوا','Completed','Осмотрено'),'%',M('غايبين','Absent','Отсутств.'),M('مؤجلين','Postponed','Отложено'),stName('Refused'),M('استبدالات','Replaced','Замены'),M('متابعة','Follow-up','Наблюд.')],S_.per)+'</div>'+
+      '<div class="sec"><h3>'+esc(M('العلامات الحيوية (اللي اتقاسوا)','Vital signs (measured)','Показатели'))+'</h3>'+tbl([M('القياس','Measure','Показатель'),M('عدد','Count','Кол-во'),M('المتوسط','Average','Среднее'),M('أقل','Min','Мин'),M('أعلى','Max','Макс')].concat(limOk()?[M('خارج حدود المراجعة','Outside review limits','Вне границ')]:[]),['bpSys','bpDia','hr','rr','spo2','temp'].filter(function(k){ return S_.vit[k]; }).map(function(k){ var v=S_.vit[k]; return [VN[k],v.n,Math.round(v.s*10/v.n)/10,v.lo,v.hi].concat(limOk()?[S_.ab[k]||0]:[]); }))+
+        (limOk()?'':'<div style="font-size:9pt;margin-top:1mm">'+esc(M('عدد الخارج عن الحدود مش ظاهر لأن حدود المراجعة الطبية لسه ما اتعتمدتش من الطبيب.','Out-of-limit counts are hidden: the medical review limits are not approved by a doctor yet.','Границы не утверждены врачом.'))+'</div>')+'</div>'+
+      '<div class="sec"><h3>'+esc(M('التوزيع (اللي اتفحصوا)','Distribution (examined)','Распределение'))+'</h3><div class="p3">'+tbl([M('الجنسية','Nationality','Гражданство'),M('العدد','Count','Кол-во')],cnt(S_.nat,function(k){ return k==='?'?M('مش معروفة','Unknown','Неизв.'):natName(k); }))+
+        tbl([M('السن','Age','Возраст'),M('العدد','Count','Кол-во')],AGEB.filter(function(k){ return S_.age[k]; }).map(function(k){ return [k==='?'?M('مش معروف','Unknown','Неизв.'):k,S_.age[k]]; }))+tbl([L('job'),M('العدد','Count','Кол-во')],cnt(S_.job).slice(0,12))+'</div></div>'+
+      (S_.fu.length?'<div class="sec br"><h3>'+esc(M('محتاجين متابعة','Need follow-up','Нужно наблюдение'))+'</h3>'+tbl([L('date'),L('name'),L('emp'),M('ملاحظات','Notes','Примечания')],S_.fu)+'</div>':'')+
+      (S_.miss.length?'<div class="sec br"><h3>'+esc(M('ما اتفحصوش (غايبين / مؤجلين / رفضوا)','Not examined (absent / postponed / refused)','Не осмотрены'))+'</h3>'+tbl([L('month'),L('name'),L('emp'),L('job'),M('الحالة','Status','Статус'),M('السبب / ملاحظات','Reason / notes','Причина')],S_.miss)+'</div>':'');
+    body=body.replace(/<table class="dt"><tr>((?:<th>[\s\S]*?<\/th>)+)<\/tr>/g,'<table class="dt"><thead><tr>$1</tr></thead>');   /* headers repeat when a list runs onto the next page */
+    var per=my(f)+(f!==t?' — '+my(t):'');
+    var st=rptWrap(lg,headHtml(lg,mainLogo(b),[{logo:b.logoClient!==undefined?b.logoClient:setg('logoClient'),name:b.clientName||setg('clientName')||''}],L('printTitle',lg),(clinic?clinic+' – ':'')+M('إحصائيات الفترة','Statistics for','Статистика за')+' '+per,''),body,o,'PMS-P'+f+'_'+t);
+    var css='<style>.pmsBundle>div{break-after:page;page-break-after:always}.pmsBundle>div:last-child{break-after:auto;page-break-after:auto}'+
+      '.pmsBundle .pkp{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin:2mm 0 3mm}.pmsBundle .pb{border:.35mm solid #000;border-radius:2mm;padding:2mm 3mm;text-align:center}.pmsBundle .pb.hl{background:#e9f5f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pmsBundle .pb.wn{background:#fff4e5;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+      '.pmsBundle .p3{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;align-items:start}.pmsBundle .pmsR .sec.br{break-inside:auto;page-break-inside:auto}.pmsBundle .pmsR .sec h3{break-after:avoid;page-break-after:avoid}.pmsBundle .pmsR table.dt tr{break-inside:avoid}.pmsBundle .pmsR table.dt td{height:6mm;padding:.8mm 1.2mm}'+
+      '.pmsBundle .pl{font-size:9pt;font-weight:700}.pmsBundle .pv{font-size:20pt;font-weight:800;line-height:1.2;direction:ltr}.pmsBundle .ps{font-size:9pt;min-height:3.5mm;direction:ltr}'+
+      '.pmsBundle .pbars{border:.3mm solid #000;border-radius:2mm;padding:2mm 3mm;margin-bottom:3mm;break-inside:avoid}.pmsBundle .pbt{font-size:10pt;font-weight:800;margin-bottom:1mm}.pmsBundle .pbr{display:flex;align-items:center;gap:3mm;font-size:9.5pt;height:5.5mm}.pmsBundle .pbm{width:18mm;direction:ltr}.pmsBundle .pbg{flex:1;height:3.2mm;border:.25mm solid #000;position:relative;overflow:hidden}.pmsBundle .pbg i{position:absolute;top:0;bottom:0;inset-inline-start:0;background:#0f766e;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pmsBundle .pbn{width:30mm;direction:ltr;text-align:end}'+
+      '@page{@bottom-center{content:"'+(lg==='ar'?'صفحة ':(lg==='ru'?'Стр. ':'Page '))+'" counter(page) " / " counter(pages);font-size:8pt;color:#333}}</style>';
+    return '<div class="pmsBundle">'+css+st+(only?'':cs.map(function(c){ var x=pmsShift(pmsExd(c),lg); return printHtml(c,Object.assign({},o,{doctor:x.doctor,nurse:x.nurse})); }).join(''))+'</div>'; }); }
+function ppOpts(){ var o={mode:$('#pp_m').value,lang:$('#pp_l').value,advisor:$('#pp_a').value.trim(),hse:$('#pp_h').value.trim(),doctor:(($('#pp_d')||{}).value||'').trim(),nurse:(($('#pp_n')||{}).value||'').trim()}; pmsApKeep(o); if(o.mode!=='done'){ o.doctor=''; o.nurse=''; } return o; }
+/* PMS-2.8 (17 Dec 2026): the doctor and nurse on shift on the exam day are printed by themselves (from the roster);
+   the advisor / OH&S head come from the PMS settings, else the last names typed on this device */
+function pmsExd(c){ var k={},best='',bc=0; (c&&c.records||[]).forEach(function(r){ if(r.status!=='Completed'&&r.status!=='In Progress') return; var d=String(r.examDate||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; k[d]=(k[d]||0)+1; if(k[d]>bc||(k[d]===bc&&d>best)){ bc=k[d]; best=d; } }); return best; }
+var PMS_RG={};
+function pmsRoster(from,to){ if(!from||!to||typeof call!=='function') return Promise.resolve(); var key=from+'|'+to; if(PMS_RG[key]) return PMS_RG[key];
+  return (PMS_RG[key]=call('api_getRoster',from,to).then(function(r){ try{ if(!Array.isArray(r)) return; S.data.roster=Array.isArray(S.data.roster)?S.data.roster:[]; var k={}; S.data.roster.forEach(function(x){ k[x.date+'|'+x.staffId]=1; });
+    r.forEach(function(x){ if(x&&!k[x.date+'|'+x.staffId]) S.data.roster.push(x); }); S.data.roster=S.data.roster.slice(); }catch(e){ console.error(e); } }).catch(function(e){ delete PMS_RG[key]; console.error(e); })); }   /* a roster that cannot be read leaves the names blank, never stops the print */
+function pmsShift(d,lg){ var out={doctor:'',nurse:''}; if(!d||typeof rosterShift!=='function') return out; try{
+  var on=function(x){ var c=rosterShift(d,x.id); return c&&c!=='L'?c:''; }, day=function(c){ var m=/^C(\d{2})/.exec(c); return c==='D'||c==='24'||(m&&Number(m[1])<14); };
+  var nm=function(x){ return lg==='ar'?(x.name||x.nameEn||''):(x.nameEn||x.name||''); };
+  var pick=function(re){ var a=((S.data&&S.data.staff)||[]).filter(function(x){ return re.test(String(x.job||''))&&on(x); }), dd=a.filter(function(x){ return day(on(x)); }); return (dd.length?dd:a).map(nm).filter(Boolean).join(' / '); };
+  out.doctor=pick(/طبيب|أخصائي|doctor|physician|врач/i); out.nurse=pick(/ممرض|تمريض|nurse|медсест|медбрат|фельдшер/i); }catch(e){ console.error(e); } return out; }
+function pmsApDefaults(c){ var g=(P.list&&P.list.settings)||{}, cs=(c&&c.settings)||{}, ls={}; try{ ls=JSON.parse(localStorage.getItem('pms_ap_'+(typeof MC_CID!=='undefined'?MC_CID:''))||'{}')||{}; }catch(e){}
+  return {advisor:cs.advisor||g.advisor||ls.advisor||'',hse:cs.hse||g.hse||ls.hse||''}; }
+function pmsApKeep(o){ try{ if(o.advisor||o.hse) localStorage.setItem('pms_ap_'+(typeof MC_CID!=='undefined'?MC_CID:''),JSON.stringify({advisor:o.advisor||'',hse:o.hse||''})); }catch(e){} }
+function pmsFillShift(c,lgSel){ var d=pmsExd(c); if(!d) return; pmsRoster(addDays(d,-1),d).then(function(){ var x=pmsShift(d,($(lgSel)||{}).value||LANG), a=$('#pp_d'), b=$('#pp_n');
+    if(a&&!a.value&&!a.dataset.t){ a.value=x.doctor; } if(b&&!b.value&&!b.dataset.t){ b.value=x.nurse; } var h=$('#pp_sh'); if(h) h.textContent=(x.doctor||x.nurse)?M('اتملوا من جدول الشيفتات ليوم','Filled from the roster for','Из графика на')+' '+dmy(d):M('مفيش حد في جدول الشيفتات يوم','Nobody in the roster on','Нет в графике на')+' '+dmy(d); }); }
+document.addEventListener('input',function(e){ var x=e.target; if(x&&(x.id==='pp_d'||x.id==='pp_n')) x.dataset.t='1'; });
+document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&&x.matches('.qm [data-q="examDate"]')&&/^\d{4}-\d{2}-\d{2}$/.test(x.value)&&x.value<=today()) U().day=x.value; });
+
 })();
 /* ===== end PMS module ===== */
 </script>
