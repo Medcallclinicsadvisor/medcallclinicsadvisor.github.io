@@ -7140,6 +7140,9 @@ document.addEventListener('fullscreenchange',function(){ if(!document.fullscreen
   bindSuggest(gi,gs,function(q){ return S.data? searchPatients(q,8).map(function(p){return {html:patientLine(p),val:p.id};}) : []; },function(id){ gi.value=''; openPatient(id); });
 })();
 window.addEventListener('beforeunload',function(){ saveDraft(); });
+/* PMS-2.5 fix (17 Dec 2026): the 30-second live refresh must not redraw the screening register while measurements are typed
+   or still on their way to the server (it wiped what was typed after the last save). The refresh waits, like for the visit form. */
+function pmsHold(){ try{ return !!document.querySelector('.pms tr.dirty, .pms table.reg :focus, .pms .qm :focus')||[].some.call(document.querySelectorAll('.pms tr[data-rid] .sv'),function(x){ return /\u23f3/.test(x.textContent||''); }); }catch(e){ return false; } }
 /* live refresh for the Google version: check every 30s if someone saved something */
 (function(){
   if(window.OFFLINE) return;
@@ -7147,10 +7150,10 @@ window.addEventListener('beforeunload',function(){ saveDraft(); });
   function apply(){ pending=false; S._noAnim=true; var y=window.scrollY; load(true).then(function(){ S._noAnim=false; window.scrollTo(0,y); }); }
   setInterval(function(){
     if(!S.data||document.hidden) return;
-    if(pending){ if(!(S.page==='visit'&&S.form&&S.form.dirty)&&!MODAL) apply(); else commRefresh(false); return; }
+    if(pending){ if(!(S.page==='visit'&&S.form&&S.form.dirty)&&!MODAL&&!pmsHold()) apply(); else commRefresh(false); return; }
     var onStamp=function(st){
       if(stamp===null||sCid!==CID){ stamp=st; sCid=CID; return; }
-      if(st!==stamp){ stamp=st; if((S.page==='visit'&&S.form&&S.form.dirty)||MODAL){ pending=true; $('#syncBox').textContent='فيه تحديثات جديدة هتظهر لما تخلص'; } else apply(); }
+      if(st!==stamp){ stamp=st; if((S.page==='visit'&&S.form&&S.form.dirty)||MODAL||pmsHold()){ pending=true; $('#syncBox').textContent='فيه تحديثات جديدة هتظهر لما تخلص'; } else apply(); }
     };
     var r=google.script.run.withSuccessHandler(function(st){ pollOk(); onStamp(tickTake(st)); }).withFailureHandler(pollFail);
     var cs=tickSince(); if(SESS&&SESS.t) r.api_rpc(SESS.t,null,'api_tick',[cs],CID); else r.api_tick(cs);
@@ -22039,6 +22042,8 @@ window.pmsPages=pmsPages;
 function printHtml(c,o){
   var lg=o.lang||LANG, done=o.mode==='done', rtl=lg==='ar', H0=done?9.5:10, avail=191-25-2-11-7, apH=48;
   var rows=c.records.filter(function(r){ return ({Pending:1,'In Progress':1,Completed:1,Absent:1,Postponed:1,Refused:1})[r.status]; }).sort(function(a,b){ return (a.serial||0)-(b.serial||0); });
+  /* PMS-2.5: the footer shows the day of the exam (the day most rows were examined), not the printing day; a blank sheet leaves it to be written */
+  var exd=(function(){ var k={},best='',bc=0; rows.forEach(function(r){ var d=String(r.examDate||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; k[d]=(k[d]||0)+1; if(k[d]>bc||(k[d]===bc&&d>best)){ bc=k[d]; best=d; } }); return done?best:''; })();
   var nn=Math.max(1,rows.length), split=function(H){ return pmsPages(nn,Math.floor(avail/H),Math.floor((avail-apH)/H)); }, pages=split(H0), rowH=H0;
   for(var H=16;H>H0;H-=0.5){ var p2=split(H); if(p2.length===pages.length){ pages=p2; rowH=H; break; } }
   var mon=(function(){ var p=String(c.month).split('-'); try{ return new Date(Date.UTC(+p[0],+p[1]-1,1)).toLocaleDateString(lg==='ar'?'ar-EG-u-nu-latn':(lg==='ru'?'ru-RU':'en-GB'),{month:'long',year:'numeric',timeZone:'UTC'}); }catch(e){ return c.month; } })();
@@ -22046,7 +22051,7 @@ function printHtml(c,o){
   var cols=done?[['no',8],['date',20],['name',54],['emp',20],['job',50],['bp',21],['hr',14],['rr',14],['spo2',15],['temp',15],['sig',0]]:[['no',8],['date',20],['name',54],['emp',20],['job',50],['bp',24],['hr',15],['rr',15],['spo2',15],['temp',15],['sig',0]];
   var used=cols.reduce(function(s,x){ return s+x[1]; },0); cols[cols.length-1][1]=277-used;
   /* header (PMS-2.1): MEDCALL logo top left, the contracted company's logo (this clinic's Settings) top right, title + clinic – month year in the middle, on every page */
-  var head=headHtml(lg,lm,[{logo:lc,name:client}],L('printTitle',lg),(clinic?clinic+' – ':'')+mon,'<span><b>'+esc(L('campaign',lg))+':</b> '+esc(c.name)+'</span><span>'+esc(done?L('done',lg):L('blank',lg))+'</span>');
+  var head=headHtml(lg,lm,[{logo:lc,name:client}],L('printTitle',lg),(clinic?clinic+' – ':'')+mon,'<span><b>'+esc(L('campaign',lg))+':</b> <span class="ltr">'+esc(c.id)+'</span></span><span>'+esc(done?L('done',lg):L('blank',lg))+'</span>');
   var thead='<colgroup>'+cols.map(function(x){ return '<col style="width:'+x[1]+'mm">'; }).join('')+'</colgroup><tr>'+cols.map(function(x){ return '<th>'+esc(L(x[0],lg))+'</th>'; }).join('')+'</tr>';
   var fdt=function(d){ if(!d) return ''; var p=String(d).split('-'); return p[2]+'/'+p[1]+'/'+p[0]; };
   var fit=function(t,a,b){ t=String(t||''); return t.length>b?' s2':(t.length>a?' s1':''); };   /* thresholds: see FIT below */   /* long names / job titles get a smaller font instead of being cut */
@@ -22057,7 +22062,7 @@ function printHtml(c,o){
   var h='<div class="pmsP" dir="'+(rtl?'rtl':'ltr')+'" lang="'+lg+'">', at=0;
   pages.forEach(function(n,pi){ var last=pi===pages.length-1, part=rows.slice(at,at+n); at+=n;
     h+='<div class="pg">'+head+'<table>'+thead+part.map(tr).join('')+(rows.length?'':'<tr style="height:'+rowH+'mm"><td colspan="11">—</td></tr>')+'</table>'+(last?ap:'')+
-      '<div class="ft"><span>'+esc(L('page',lg))+' '+(pi+1)+' '+esc(L('of',lg))+' '+pages.length+'</span><span class="mono">'+esc(c.id)+' · '+esc(PMS_VER)+'</span><span>'+esc(L('printed',lg))+': '+esc(fdt(today()))+'</span></div></div>'; });
+      '<div class="ft"><span>'+esc(L('page',lg))+' '+(pi+1)+' '+esc(L('of',lg))+' '+pages.length+'</span><span class="mono">'+esc(c.id)+' · '+esc(PMS_VER)+'</span><span>'+esc(lg==='ar'?'تاريخ الفحص':(lg==='ru'?'Дата осмотра':'Exam date'))+': '+(exd?esc(fdt(exd)):'____________')+'</span></div></div>'; });
   return h+'</div>';
 }
 var FIT=[38,48,40,58]; window.PMS_FIT=FIT;
