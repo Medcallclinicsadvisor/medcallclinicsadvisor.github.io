@@ -6832,16 +6832,18 @@ var HR_TR={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'
 function hrTranslit(s){ return String(s||'').toLowerCase().split('').map(function(c){ return HR_TR[c]!==undefined?HR_TR[c]:c; }).join('').toUpperCase(); }
 function hrDept(s){ s=String(s||'').replace(/\s*Филиала АО\s*["«]?НЭПТ["»]?\s*в Арабской Республике Египет/i,'').replace(/\s*Управления организации строительства АРЕ/i,'').trim(); return (HR_DICT.dept&&HR_DICT.dept[s])||s; }
 function hrJob(s){ s=String(s||'').trim(); var g='', m=/^(.*?)\s+(\d)\s+разряда$/.exec(s); if(m){ s=m[1]; g=', grade '+m[2]; } return ((HR_DICT.job&&HR_DICT.job[s])||s)+((HR_DICT.job&&HR_DICT.job[s])?g:(m?' '+m[2]+' разряда':'')); }
+function hrDate(v){ v=String(v==null?'':v).trim(); var mm; if(/^\d{5}(\.\d+)?$/.test(v)) return hrSerial(Number(v)); if(/^\d{4}-\d\d-\d\d/.test(v)) return v.slice(0,10); if((mm=/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/.exec(v))) return mm[3]+'-'+('0'+mm[2]).slice(-2)+'-'+('0'+mm[1]).slice(-2); return ''; }
+function hrNid(v){ v=String(v==null?'':v).trim(); if(/^\d+(\.\d+)?E\+?\d+$/i.test(v)) v=Number(v).toFixed(0); return v.replace(/\.0+$/,'').replace(/\s/g,''); }
 function hrSheetInfo(sh){
   var hi=-1, map={};
-  for(var r=0;r<Math.min(sh.rows.length,12)&&hi<0;r++){ if(sh.rows[r].some(function(c){ return /табельн|employee\s*(no|id|number)|رقم.*(موظف|وظيفي)/i.test(c); })) hi=r; }
+  for(var r=0;r<Math.min(sh.rows.length,12)&&hi<0;r++){ if(sh.rows[r].some(function(c){ return /табельн|^тн$|employee\s*(no|id|number)|رقم.*(موظف|وظيفي)/i.test(c); })) hi=r; }
   if(hi<0) return {name:sh.name,n:0,role:'skip',rows:[]};
-  sh.rows[hi].forEach(function(c,i){ if(/табельн|employee\s*(no|id|number)|رقم.*(موظف|وظيفي)/i.test(c)) map.id=i; else if(/англ|english/i.test(c)) map.en=i; else if(/сотрудник|фио|^name$|الاسم/i.test(c)&&map.ru===undefined) map.ru=i; else if(/подраздел|department|القسم/i.test(c)) map.dept=i; else if(/должност|position|الوظيفة/i.test(c)) map.job=i; else if(/дата при|hire|تعيين/i.test(c)) map.hire=i; else if(/гражданств|citizen|nationality|الجنسية/i.test(c)) map.cit=i; });
+  sh.rows[hi].forEach(function(c,i){ if(/табельн|^тн$|employee\s*(no|id|number)|رقم.*(موظف|وظيفي)/i.test(c)) map.id=i; else if(/англ|english|латин|latin|физическое лицо/i.test(c)) map.en=i; else if(/рожд|birth|ميلاد/i.test(c)) map.dob=i; else if(/^id(?![a-z])|паспорт|national|قومي/i.test(c)) map.nid=i; else if(/111|медосмотр|periodic|medical exam|الفحص/i.test(c)) map.exam=i; else if(/сотрудник|^russian|фио|^name$|الاسم/i.test(c)&&map.ru===undefined) map.ru=i; else if(/подраздел|department|القسم/i.test(c)) map.dept=i; else if(/должност|position|الوظيفة/i.test(c)) map.job=i; else if(/дата при|hire|hiring|تعيين/i.test(c)) map.hire=i; else if(/гражданств|citizen|nationality|الجنسية/i.test(c)) map.cit=i; });
   var rows=[]; for(var k=hi+1;k<sh.rows.length;k++){ var x=sh.rows[k], id=String(x[map.id]||'').trim(); if(!id||!/\d/.test(id)) continue;
     var ru=map.ru!==undefined?x[map.ru]||'':'', en=map.en!==undefined?x[map.en]||'':'', hire=map.hire!==undefined?x[map.hire]||'':'';
     if(/^\d{5}(\.\d+)?$/.test(hire)) hire=hrSerial(Number(hire)); else if(/^\d{4}-\d\d-\d\d/.test(hire)) hire=hire.slice(0,10); else if(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/.test(hire)){ var mm=/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/.exec(hire); hire=mm[3]+'-'+('0'+mm[2]).slice(-2)+'-'+('0'+mm[1]).slice(-2); } else hire='';
     if(!en&&ru&&/[Ѐ-ӿ]/.test(ru)) en=hrTranslit(ru.split(' ').slice(0,2).join(' '));
-    rows.push({empId:id.replace(/\.0+$/,''),nameEn:en,nameRu:/[Ѐ-ӿ]/.test(ru)?ru:'',dept:hrDept(map.dept!==undefined?x[map.dept]:''),job:hrJob(map.job!==undefined?x[map.job]:''),hire:hire,cit:hrCit(map.cit!==undefined?x[map.cit]:'')}); }
+    var hrAu=(map.en===undefined||!String(x[map.en]||'').trim()); rows.push({nameAuto:(hrAu?en:''),dob:hrDate(map.dob!==undefined?x[map.dob]:''),nid:hrNid(map.nid!==undefined?x[map.nid]:''),exam:hrDate(map.exam!==undefined?x[map.exam]:''),empId:id.replace(/\.0+$/,''),nameEn:(hrAu?'':en),nameRu:/[Ѐ-ӿ]/.test(ru)?ru:'',dept:hrDept(map.dept!==undefined?x[map.dept]:''),job:hrJob(map.job!==undefined?x[map.job]:''),hire:hire,cit:hrCit(map.cit!==undefined?x[map.cit]:'')}); }
   return {name:sh.name,n:rows.length,role:/уос|росси|russia|remote|روسيا/i.test(sh.name)?'ru':'eg',rows:rows};
 }
 function hrCit(s){ s=String(s||'').trim(); var m={'ЕГИПЕТ':'Egypt','РОССИЯ':'Russia','БЕЛАРУСЬ':'Belarus','КАЗАХСТАН':'Kazakhstan','УЗБЕКИСТАН':'Uzbekistan'}; return m[s.toUpperCase()]||s; }
@@ -6857,10 +6859,10 @@ function hrStep1(){
   var last=null; try{ last=JSON.parse(setg('hrLastSync')||'null'); }catch(e){}
   return '<div class="alert i">ارفع ملف الموظفين اللي بييجي من الـ HR كل شهر (Excel). السيستم هيقارنه بالملفات اللي عنده ويوريك إيه اللي هيتغير قبل ما ينفّذ أي حاجة.</div>'+
     (last?'<div class="muted small" style="margin:8px 0"><span>آخر تحديث من ملف الـ HR:</span> <b class="ltr">'+esc(last.at)+'</b> — '+esc(last.file||'')+'</div>':'')+
-    '<div style="margin-top:12px"><input type="file" id="hrFile" accept=".xlsx"></div><div id="hrTabs" style="margin-top:12px"></div><div id="hrErr" class="err"></div>';
+    '<div style="margin-top:12px"><input type="file" id="hrFile" accept=".xlsx" multiple></div><div id="hrTabs" style="margin-top:12px"></div><div id="hrErr" class="err"></div>';
 }
-function hrBind(){ var f=$('#hrFile'); if(!f) return; f.addEventListener('change',function(){ var file=f.files&&f.files[0]; if(!file) return; HR.file=file.name; $('#hrErr').textContent=''; $('#hrTabs').innerHTML='<div class="muted">'+trText('بيقرأ الملف…')+'</div>';
-  file.arrayBuffer().then(hrReadXlsx).then(function(sheets){ HR.sheets=sheets.map(hrSheetInfo); hrTabs(); }).catch(function(e){ $('#hrTabs').innerHTML=''; $('#hrErr').textContent=trText((e&&e.message)||'مقدرتش أقرأ الملف'); }); }); }
+function hrBind(){ var f=$('#hrFile'); if(!f) return; f.addEventListener('change',function(){ var file=f.files&&f.files[0]; if(!file) return; HR.file=[].slice.call(f.files).map(function(q){ return q.name; }).join(' + '); $('#hrErr').textContent=''; $('#hrTabs').innerHTML='<div class="muted">'+trText('بيقرأ الملف…')+'</div>';
+  Promise.all([].slice.call(f.files).map(function(q){ return q.arrayBuffer().then(hrReadXlsx); })).then(function(all){ var sheets=[].concat.apply([],all); HR.sheets=sheets.map(hrSheetInfo); hrTabs(); }).catch(function(e){ $('#hrTabs').innerHTML=''; $('#hrErr').textContent=trText((e&&e.message)||'مقدرتش أقرأ الملف'); }); }); }
 function hrTabs(){
   var ok=HR.sheets.filter(function(s){ return s.n; });
   if(!ok.length){ $('#hrTabs').innerHTML=''; $('#hrErr').textContent=trText('ملقتش في الملف عمود الرقم الوظيفي (Табельный номер).'); $('#hrFoot').innerHTML=''; return; }
@@ -6873,7 +6875,7 @@ function hrTabs(){
 function hrCits(){ var o={}; (HR.sheets||[]).forEach(function(s){ (s.rows||[]).forEach(function(r){ if(r.cit) o[r.cit]=1; }); }); return Object.keys(o).sort(); }
 function hrInsRead(){ if($('#hrInsCit')) HR.ins={cit:String($('#hrInsCit').value||'').trim(),co:String($('#hrInsCo').value||'').trim()}; return HR.ins||null; }
 function hrRows(){ var rows=[]; $$('[data-hrrole]').forEach(function(sel){ HR.sheets[Number(sel.dataset.hrrole)].role=sel.value; }); HR.sheets.forEach(function(s){ if(s.role==='skip') return; s.rows.forEach(function(r){ var o={}; for(var k in r) o[k]=r[k]; o.tab=s.role; rows.push(o); }); }); return rows; }
-var HR_F={empId:'رقم الموظف',name:'الاسم',nameRu:'الاسم بالروسي',dept:'القسم',job:'الوظيفة',hireDate:'تاريخ التعيين',citizenship:'الجنسية',insurance:'التأمين',insCompany:'شركة التأمين',type:'النوع',site:'مكان العمل',status:'الحالة'};
+var HR_F={dob:'تاريخ الميلاد',nationalId:'الرقم القومي',examLast:'آخر فحص دوري',examDue:'الفحص الجاي',examEvery:'مدة الفحص (شهور)',empId:'رقم الموظف',name:'الاسم',nameRu:'الاسم بالروسي',dept:'القسم',job:'الوظيفة',hireDate:'تاريخ التعيين',citizenship:'الجنسية',insurance:'التأمين',insCompany:'شركة التأمين',type:'النوع',site:'مكان العمل',status:'الحالة'};
 function hrVal(f,v){ if(f==='insurance') return v==='Insured'?'مؤمَّن عليه':'غير مؤمَّن عليه'; if(f==='site') return v==='Russia'?'روسيا':'مصر'; if(f==='status') return v==='Left'?'مبقاش شغال':'شغال'; if(f==='type') return (AR.ptype[v]||v); return v; }
 function hrSec(title,n,inner,open){ if(!n) return ''; return '<details class="hr-sec"'+(open?' open':'')+'><summary><b>'+title+'</b> <span class="pill">'+n+'</span></summary>'+inner+'</details>'; }
 function hrTable(head,rows,max){ max=max||300; return '<div class="tbl-wrap"><table class="t"><tr>'+head.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr>'+rows.slice(0,max).map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+c+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></div>'+(rows.length>max?'<div class="muted small" style="margin:6px 0"><b>+'+(rows.length-max)+'</b> <span>كمان — هتلاقيهم كلهم في التقرير بعد التنفيذ.</span></div>':''); }
