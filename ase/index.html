@@ -2443,7 +2443,7 @@ function flagBadges(v){
 /* ---------- New / edit visit ---------- */
 function blankForm(){
   return { visit:{ id:'', date:today(), timeIn:nowTime(), timeOut:'', patientId:'', system:'', diagnosis:'', complaint:'', notes:'',
-    bpSys:'',bpDia:'',pulse:'',temp:'',spo2:'',rbs:'', workStatus:'Back to Work', sickDays:'', hospitalReferral:'No', hospital:'',
+    bpSys:'',bpDia:'',pulse:'',temp:'',spo2:'',rbs:'',rr:'',pain:'', workStatus:'Back to Work', sickDays:'', hospitalReferral:'No', hospital:'',
     ambulance:'No', ambulanceTime:'', ambulanceHospital:'', drugTest:'No', reportLink:'', age:'' },
     meds:[], drug:{result:'',substance:'',notes:''}, dirty:false };
 }
@@ -2485,7 +2485,7 @@ PAGES.visit=function(){
     '</div><div style="margin-top:12px">'+fld('الشكوى','<input type="text" data-f="complaint" value="'+esc(v.complaint)+'" placeholder="مثال: صداع وسخونية من يومين">')+'</div></div></div>';
 
   h+='<div class="card"><div class="bd"><div class="sec-title">٣. العلامات الحيوية <span id="vitBadge"></span><span class="sp"></span><button type="button" class="btn sm vit-nb no-print" data-act="vit-normal">✓ كله طبيعي</button></div><div class="vit">'+
-    vbox('bpSys','الضغط الانقباضي','mmHg')+vbox('bpDia','الضغط الانبساطي','mmHg')+vbox('pulse','النبض','bpm')+vbox('temp','الحرارة','°C')+vbox('spo2','الأكسجين SpO2','%')+vbox('rbs','السكر العشوائي RBS','mg/dL')+
+    vbox('bpSys','الضغط الانقباضي','mmHg')+vbox('bpDia','الضغط الانبساطي','mmHg')+vbox('pulse','النبض','bpm')+vbox('temp','الحرارة','°C')+vbox('spo2','الأكسجين SpO2','%')+vbox('rbs','السكر العشوائي RBS','mg/dL')+vbox('rr','معدل التنفس RR','/min')+vbox('pain','الألم (0 = مفيش · 10 = أشد ألم)','/10')+
     '</div><div class="oddtxt" id="oddTxt"></div></div></div>';
 
   h+='<div class="card"><div class="bd"><div class="sec-title">٤. التشخيص</div><div class="grid g2">'+
@@ -2579,12 +2579,12 @@ function refreshDx(){
 function vitalState(k,x){
   if(x===''||x===null||x===undefined||isNaN(Number(x))) return '';
   x=Number(x);
-  var R={bpSys:[90,100,140,180],bpDia:[60,65,90,120],pulse:[50,60,101,121],temp:[35,36,37.8,39],spo2:[92,95,null,null],rbs:[60,70,200,300]}[k];
+  var R={bpSys:[90,100,140,180],bpDia:[60,65,90,120],pulse:[50,60,101,121],temp:[35,36,37.8,39],spo2:[92,95,null,null],rbs:[60,70,200,300],rr:[8,12,21,30]}[k]; if(!R) return '';
   if((R[0]!==null&&x<R[0])||(R[3]!==null&&x>=R[3])) return 'cr';
   if((R[1]!==null&&x<R[1])||(R[2]!==null&&x>=R[2])) return 'ab';
   return 'ok';
 }
-var ODD={bpSys:[50,260,'الضغط الانقباضي'],bpDia:[30,160,'الضغط الانبساطي'],pulse:[30,220,'النبض'],temp:[33,43,'الحرارة'],spo2:[50,100,'الأكسجين'],rbs:[20,700,'السكر']};
+var ODD={bpSys:[50,260,'الضغط الانقباضي'],bpDia:[30,160,'الضغط الانبساطي'],pulse:[30,220,'النبض'],temp:[33,43,'الحرارة'],spo2:[50,100,'الأكسجين'],rbs:[20,700,'السكر'],rr:[4,60,'معدل التنفس'],pain:[0,10,'الألم']};
 function oddVitals(){ var out=[]; $$('[data-vit]').forEach(function(el){ var k=el.dataset.vit, r=ODD[k]; if(!r||el.value==='') return; var x=Number(el.value); if(isNaN(x)||x<r[0]||x>r[1]) out.push(r[2]+' = '+el.value); }); return out; }
 function refreshVitals(){
   var worst='', any=false, odd=oddVitals();
@@ -11926,9 +11926,9 @@ ACTIONS['cmp-add'] = function (el) {
 ACTIONS['cmp-more'] = function () { S.form.cmpMore = !S.form.cmpMore; cmpChips(); };
 
 /* ---------- 2. vital signs ---------- */
-var VIT_Q = { bpSys: [110, 120, 130, 140], bpDia: [70, 80, 90], pulse: [70, 80, 90, 100], temp: [37, 37.5, 38, 38.5], spo2: [96, 97, 98, 99], rbs: [90, 120, 150, 200] };
+var VIT_Q = { bpSys: [110, 120, 130, 140], bpDia: [70, 80, 90], pulse: [70, 80, 90, 100], temp: [37, 37.5, 38, 38.5], spo2: [96, 97, 98, 99], rbs: [90, 120, 150, 200], rr: [12, 16, 20, 24], pain: [0, 3, 5, 8] };
 var VIT_N = { bpSys: 120, bpDia: 80, pulse: 80, temp: 37, spo2: 98 };
-var VIT_S = { bpSys: 'الانقباضي', bpDia: 'الانبساطي', pulse: 'النبض', temp: 'الحرارة', spo2: 'الأكسجين', rbs: 'السكر' };
+var VIT_S = { bpSys: 'الانقباضي', bpDia: 'الانبساطي', pulse: 'النبض', temp: 'الحرارة', spo2: 'الأكسجين', rbs: 'السكر', rr: 'التنفس', pain: 'الألم 0-10' };
 vbox = function (k, l, u) {
   var v = S.form.visit[k], pend = S.form.vitPend && S.form.vitPend[k];
   return '<div class="box vbx"><label class="f vl" title="' + esc(l) + '">' + (k === 'bpSys' || k === 'bpDia' ? 'الضغط ' : '') + VIT_S[k] + '</label>' +
@@ -22936,7 +22936,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
       b.innerHTML='<i class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h2M10 10v4M9 17h7"/></svg></i><span>'+esc(T('title'))+'</span>';
       b.onclick=openList; if(w.children.length>3) w.insertBefore(b,inp); else if(w.parentNode) w.parentNode.insertBefore(b,w); }catch(e){} }
   try{
-    try{ if(window.I18N){ var E=I18N.en, R=I18N.ru; E['معدل التنفس RR']='Resp. rate RR'; R['معدل التنفس RR']='ЧДД'; E['الألم (0 = مفيش · 10 = أشد ألم)']='Pain (0 = none · 10 = worst)'; R['الألم (0 = مفيش · 10 = أشد ألم)']='Боль (0 = нет · 10 = максимум)'; } }catch(e){}
+    try{ if(window.I18N){ var E=I18N.en, R=I18N.ru; E['معدل التنفس RR']='Resp. rate RR'; R['معدل التنفس RR']='ЧДД'; E['الألم (0 = مفيش · 10 = أشد ألم)']='Pain (0 = none · 10 = worst)'; R['الألم (0 = مفيش · 10 = أشد ألم)']='Боль (0 = нет · 10 = максимум)'; E['التنفس']='Resp.'; R['التنفس']='ЧДД'; E['الألم 0-10']='Pain 0-10'; R['الألم 0-10']='Боль 0-10'; E['معدل التنفس']='Resp. rate'; R['معدل التنفس']='ЧДД'; E['الألم']='Pain'; R['الألم']='Боль'; } }catch(e){}
     var rn1=renderNav; renderNav=function(){ rn1.apply(this,arguments); topBtn(); };
     if(typeof openVisit==='function'){ var ov0=openVisit; openVisit=function(id){ var r=ov0.apply(this,arguments); try{ setTimeout(function(){ var cl=document.querySelectorAll('[data-act="mclose"]'), last=cl[cl.length-1]; if(!last||!last.parentNode||last.parentNode.querySelector('.erf-case')) return;
         var b=document.createElement('button'); b.type='button'; b.className='btn erf-case'; b.textContent='🧾 '+T('title'); b.onclick=function(){ openCase(id,false); }; last.parentNode.insertBefore(b,last); },60); }catch(e){} return r; }; }
