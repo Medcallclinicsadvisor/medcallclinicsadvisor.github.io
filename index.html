@@ -22398,5 +22398,320 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   };
 }catch(e){ try{ console.error('VSB-1',e); }catch(e2){} } })();
 </script>
+<style>
+/* Periodic exam board (add-on) */
+#pexRoot{color:var(--ink,#101828)}
+.pex-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+.pex-tabs{display:inline-flex;border:1px solid var(--line,#e4e7ec);border-radius:10px;overflow:hidden;background:var(--panel,#fff)}
+.pex-tabs button{border:0;background:transparent;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--muted,#667085)}
+.pex-tabs button.on{background:var(--brand,#0f766e);color:#fff}
+.pex-tabs b{display:inline-block;min-width:22px;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.12);font-size:12px;text-align:center}
+.pex-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.pex-chip{border:1px solid var(--line,#d0d5dd);background:var(--panel,#fff);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink,#344054)}
+.pex-chip.on{background:var(--brand-soft,#ccfbf1);border-color:var(--brand,#0f766e);color:var(--brand,#0f766e);font-weight:600}
+.pex-chip b{margin-inline-start:6px;font-weight:600}
+.pex-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 12px}
+.pex-stat{border:1px solid var(--line,#e4e7ec);border-inline-start-width:4px;border-radius:12px;padding:10px 14px;background:var(--panel,#fff);cursor:pointer;font:inherit;text-align:start;color:var(--muted,#667085)}
+.pex-stat .n{font-size:24px;font-weight:700;display:block;color:var(--ink,#101828);line-height:1.2}
+.pex-stat.on{box-shadow:0 0 0 2px var(--brand,#0f766e)}
+.pex-stat.late{border-inline-start-color:var(--red,#d92d20)}.pex-stat.soon{border-inline-start-color:var(--amber,#dc6803)}.pex-stat.ok{border-inline-start-color:var(--green,#039855)}.pex-stat.none{border-inline-start-color:var(--muted,#98a2b3)}
+.pex-wrap{overflow:auto;max-height:56vh;border:1px solid var(--line,#eaecf0);border-radius:12px;background:var(--panel,#fff)}
+.pex-tbl{width:100%;border-collapse:collapse;font-size:13px;color:var(--ink,#101828)}
+.pex-tbl th,.pex-tbl td{padding:7px 10px;border-bottom:1px solid var(--line,#eaecf0);text-align:start;vertical-align:middle}
+.pex-tbl th{position:sticky;top:0;background:var(--soft,#f2f4f7);z-index:1;white-space:nowrap;font-size:12px;color:var(--muted,#475467)}
+.pex-tbl tbody tr:hover td{background:var(--soft,#f9fafb)}
+.pex-tbl td.mark{width:4px;padding:0}
+.pex-tbl tr.late td.mark{background:var(--red,#d92d20)}.pex-tbl tr.soon td.mark{background:var(--amber,#dc6803)}.pex-tbl tr.ok td.mark{background:var(--green,#039855)}.pex-tbl tr.none td.mark{background:var(--line,#d0d5dd)}
+.pex-tbl input[type=date],.pex-tbl select{min-height:32px;padding:2px 6px;border:1px solid var(--line,#d0d5dd);border-radius:8px;font:inherit;background:var(--panel,#fff);color:var(--ink,#101828);max-width:150px}
+.pex-tbl input.dirty,.pex-tbl select.dirty{border-color:var(--brand,#0f766e);box-shadow:0 0 0 2px var(--brand-soft,#99f6e4)}
+.pex-name{font-weight:600}
+.pex-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.pex-pill.late{background:var(--red-soft,#fee4e2);color:var(--red,#b42318)}.pex-pill.soon{background:var(--amber-soft,#fef0c7);color:var(--amber,#b54708)}.pex-pill.ok{background:var(--green-soft,#d1fadf);color:var(--green,#027a48)}.pex-pill.none{background:var(--soft,#eaecf0);color:var(--muted,#475467)}
+.pex-save{position:sticky;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px;background:var(--panel,#fff);border:1px solid var(--line,#eaecf0);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow,0 1px 3px rgba(16,24,40,.1))}
+.pex-save{padding-inline-start:190px}
+.pex-in{min-height:34px;padding:4px 10px;border:1px solid var(--line,#d0d5dd);border-radius:8px;font:inherit;background:var(--panel,#fff);color:var(--ink,#101828)}
+.pex-sub{color:var(--muted,#667085);font-size:12px;font-weight:400}
+.pex-dash{display:block;width:100%;text-align:start;margin:0 0 12px;border:1px solid var(--amber,#fedf89);background:var(--amber-soft,#fffaeb);color:var(--amber,#93370d);border-radius:12px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+.pex-dash.late{border-color:var(--red,#fecdca);background:var(--red-soft,#fef3f2);color:var(--red,#b42318)}
+.pex-print{display:none}
+.pex-ph{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #0f766e;padding-bottom:8px;margin-bottom:10px}
+.pex-ph img{max-height:48px;max-width:170px}
+.pex-ph h2{margin:0;font-size:18px}
+.pex-pt{width:100%;border-collapse:collapse;font-size:11px}
+.pex-pt th,.pex-pt td{border:1px solid #98a2b3;padding:3px 5px;text-align:start}
+.pex-pt th{background:#e4e7ec}
+@media print{ body.pex-printing #pexRoot>*:not(#pexPrint){display:none!important} body.pex-printing .pex-print{display:block!important} body.pex-printing #side,body.pex-printing .no-print,body.pex-printing header{display:none!important} body.pex-printing #content,body.pex-printing main{margin:0!important;padding:0!important} }
+/* quick lookup (floating lightning button) */
+#qlkBtn{position:fixed;inset-inline-end:14px;top:46%;z-index:60;width:46px;height:46px;border-radius:50%;border:0;background:var(--brand,#0f766e);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(15,118,110,.35);opacity:.82;transition:opacity .15s,transform .15s}
+#qlkBtn:hover,#qlkBtn.on{opacity:1;transform:scale(1.06)}
+#qlkBtn svg{width:24px;height:24px}
+#qlkBtn.on{animation:qlkGlow 1.4s ease-out 1}
+@keyframes qlkGlow{0%{box-shadow:0 0 0 0 rgba(250,204,21,.9),0 0 18px 6px rgba(250,204,21,.8)}60%{box-shadow:0 0 0 16px rgba(250,204,21,0),0 0 26px 10px rgba(250,204,21,.35)}100%{box-shadow:0 4px 14px rgba(15,118,110,.35)}}
+#qlkBtn{width:56px;height:56px;opacity:1;background:radial-gradient(circle at 30% 25%,#155e57,#07191d);color:#fde047;border:2px solid rgba(250,204,21,.8);animation:qlkPulse 1.8s ease-in-out infinite}
+#qlkBtn svg{width:34px;height:34px;filter:drop-shadow(0 0 6px rgba(250,204,21,.95));animation:qlkBolt 1.8s ease-in-out infinite}
+@keyframes qlkPulse{0%,100%{box-shadow:0 0 0 0 rgba(250,204,21,.6),0 0 12px 2px rgba(250,204,21,.45)}50%{box-shadow:0 0 0 11px rgba(250,204,21,0),0 0 26px 9px rgba(250,204,21,.8)}}
+@keyframes qlkBolt{0%,100%{transform:scale(1);opacity:.9}42%{transform:scale(1.18);opacity:1}52%{transform:scale(1.05);opacity:.8}62%{transform:scale(1.14);opacity:1}}
+#qlkBtn.on{animation:qlkGlow 1.4s ease-out 1,qlkPulse 1.8s ease-in-out 1.4s infinite}
+@media (prefers-reduced-motion:reduce){#qlkBtn,#qlkBtn svg{animation:none}}
+#qlkBox{position:fixed;inset-inline-end:70px;top:14%;z-index:61;width:min(420px,calc(100vw - 90px));max-height:76vh;overflow:auto;background:var(--panel,#fff);color:var(--ink,#101828);border:1px solid var(--line,#e4e7ec);border-radius:14px;box-shadow:0 12px 32px rgba(16,24,40,.22);padding:12px;animation:qlkIn .22s ease-out 1}
+@keyframes qlkIn{from{opacity:0;transform:translateY(8px) scale(.98);box-shadow:0 0 0 3px rgba(250,204,21,.7),0 0 34px 8px rgba(250,204,21,.45)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#qlkBtn.on,#qlkBox{animation:none}}
+#qlkBox .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#qlkBox .res{border:1px solid var(--line,#eaecf0);border-radius:10px;overflow:hidden;margin-bottom:8px}
+#qlkBox .res button{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line,#eaecf0);background:transparent;padding:7px 10px;font:inherit;cursor:pointer;color:inherit}
+#qlkBox .res button:last-child{border-bottom:0}
+#qlkBox .res button:hover{background:var(--soft,#f2f4f7)}
+.qlk-flag{display:block;border-radius:8px;padding:6px 10px;font-size:13px;margin:0 0 6px}
+.qlk-flag.r{background:var(--red-soft,#fee4e2);color:var(--red,#b42318)}.qlk-flag.a{background:var(--amber-soft,#fef0c7);color:var(--amber,#b54708)}.qlk-flag.b{background:var(--blue-soft,#e0f2fe);color:var(--blue,#026aa2)}
+.qlk-kv{width:100%;font-size:13px;border-collapse:collapse}
+.qlk-kv td{padding:4px 0;vertical-align:top;border-bottom:1px dashed var(--line,#eaecf0)}
+.qlk-kv td:first-child{color:var(--muted,#667085);white-space:nowrap;padding-inline-end:10px}
+@media print{#qlkBtn,#qlkBox{display:none!important}}
+</style>
+<script>
+/* ---------- Periodic exam board + quick lookup (add-on, 20 Dec 2026) ----------
+   Board: one screen for the clinic doctor - filter Egyptian / Russian staff, type exam dates in the table, see who is late
+   or close ("due" tab), print or download the list. Per person it keeps examLast (last exam done), examEvery (months
+   between exams) and examDue (next exam - the date the daily reminder e-mail already uses).
+   Quick lookup: a floating lightning button; type a name or number and get the few things that matter about that person. */
+(function(){
+  var TX={
+    title:['الفحص الدوري','Periodic exam','Периодический осмотр'],
+    tabAll:['كل الموظفين','All staff','Все сотрудники'], tabDue:['المطلوب فحصهم','Due for exam','Требуется осмотр'],
+    dueHint:['اللي ميعادهم فات أو فاضل عليه {n} يوم أو أقل','Overdue or due within {n} days','Просрочено или осталось не более {n} дн.'],
+    all:['الكل','All','Все'], eg:['مصريين','Egyptians','Египтяне'], rub:['روس في الفرع','Russians at the branch','Россияне в филиале'], ruv:['روس زائرين','Visiting Russians','Командированные из России'], na:['جنسية غير محددة','No citizenship set','Гражданство не указано'],
+    late:['ميعاده فات','Overdue','Просрочено'], soon:['خلال {n} يوم','Within {n} days','В течение {n} дн.'], ok:['سليم','On time','В срок'], none:['من غير ميعاد','No date yet','Дата не указана'],
+    search:['ابحث بالاسم أو الرقم أو القسم','Search name, number or department','Поиск: ФИО, таб. №, отдел'],
+    no:['الرقم','No.','Таб. №'], name:['الاسم','Name','ФИО'], job:['الوظيفة / القسم','Job / department','Должность / подразделение'], hire:['تاريخ التعيين','Hired','Дата приёма'], last:['آخر فحص','Last exam','Последний осмотр'], every:['المدة','Every','Периодичность'], m3:['3 شهور','3 months','3 мес.'], m6:['6 شهور','6 months','6 мес.'], m12:['سنة','1 year','1 год'], m24:['سنتين','2 years','2 года'], months:['المدة بالشهور','Interval (months)','Периодичность (мес.)'], mo:['شهر','months','мес.'], lastL:['آخر فحص دوري','Last periodic exam','Последний периодический осмотр'], due:['الفحص الجاي','Next exam','Следующий осмотр'], st:['الحالة','Status','Статус'], grp:['الفئة','Group','Группа'], dept:['القسم','Department','Подразделение'], jobOnly:['الوظيفة','Job','Должность'], nameRu:['الاسم بالروسي','Name (Russian)','ФИО (рус.)'], left:['الأيام الباقية','Days left','Осталось дней'],
+    doneToday:['اتفحص النهارده','Examined today','Осмотрен сегодня'], doneShort:['اتفحص','Examined','Осмотрен'],
+    examDate:['تاريخ الفحص اللي اتعمل','Date the exam was done','Дата проведённого осмотра'], applySel:['سجّل الفحص للمحددين','Record the exam for the selected','Записать осмотр для выбранных'],
+    sel:['محدد: {n}','Selected: {n}','Выбрано: {n}'], save:['حفظ ({n})','Save ({n})','Сохранить ({n})'], cancel:['تراجع عن التغييرات','Undo changes','Отменить изменения'], saved:['اتحفظ: {n}','Saved: {n}','Сохранено: {n}'], excel:['Excel','Excel','Excel'], pdf:['PDF / طباعة','PDF / print','PDF / печать'],
+    inDays:['فاضل {n} يوم','{n} days left','осталось {n} дн.'], lateBy:['متأخر {n} يوم','{n} days overdue','просрочено на {n} дн.'], todayIs:['النهارده','today','сегодня'],
+    showing:['ظاهر {a} من {b}','Showing {a} of {b}','Показано {a} из {b}'], more:['اعرض الكل','Show all','Показать все'], empty:['مفيش حد بالفلتر ده','Nobody matches this filter','Никого не найдено'],
+    ro:['للعرض فقط — التعديل للطبيب والمسؤول','View only — doctors and admins can edit','Только просмотр — изменять могут врач и администратор'],
+    warnDays:['التنبيه قبل الميعاد بـ (يوم)','Warn this many days before','Предупреждать за (дней)'], set:['ظبط','Set','Задать'], min30:['أقل حاجة 30 يوم','At least 30 days','Не менее 30 дней'],
+    dash:['الفحص الدوري: {a} فات ميعاده · {b} خلال {n} يوم','Periodic exam: {a} overdue · {b} within {n} days','Периодический осмотр: просрочено — {a} · в течение {n} дн. — {b}'],
+    pickFirst:['حدد موظفين واكتب تاريخ الفحص الأول','Select people and enter the exam date first','Сначала выберите сотрудников и укажите дату осмотра'],
+    file:['الفحص الدوري','Periodic exam','Periodic exam'], asOf:['بتاريخ','As of','На дату'], with_:['متعاقد مع','Contracted with','По договору с'], count:['العدد','Count','Количество'], sign:['توقيع الطبيب','Doctor signature','Подпись врача'],
+    qTitle:['ملخص سريع','Quick summary','Краткая сводка'], qPh:['اسم أو رقم الموظف','Name or employee number','ФИО или таб. №'], qNone:['مفيش نتيجة','No match','Не найдено'], qOpen:['افتح الملف الكامل','Open the full file','Открыть карту полностью'],
+    qAllergy:['حساسية','Allergy','Аллергия'], qChronic:['مرض مزمن','Chronic disease','Хроническое заболевание'], qMeds:['علاج مستمر','Regular medicine','Постоянные препараты'],
+    qExam:['الفحص الدوري','Periodic exam','Периодический осмотр'], qLeave:['إجازة مرضية','Sick leave','Больничный'], qDrug:['تحليل المخدرات','Drug test','Тест на наркотики'], qVisit:['آخر زيارة','Last visit','Последний визит'], qIns:['التأمين','Insurance','Страховка'],
+    qOnLeave:['في إجازة لحد {d}','On leave until {d}','На больничном до {d}'], qLastLeave:['آخر إجازة {n} يوم في {d}','Last leave: {n} days on {d}','Последний: {n} дн., {d}'], qNo:['لا يوجد','None','Нет'],
+    qDrugLast:['آخر نتيجة: {r} ({d})','Last result: {r} ({d})','Последний результат: {r} ({d})'], qDrugFlag:['فيه نتيجة غير سلبية قبل كده: {n}','Earlier non-negative results: {n}','Ранее неотрицательных результатов: {n}'],
+    qVisits90:['{n} زيارة آخر 90 يوم','{n} visits in the last 90 days','{n} визитов за 90 дней'], qExp:['لحد {d}','until {d}','до {d}'], qHire:['تاريخ التعيين','Hired','Дата приёма'],
+    Positive:['إيجابي','Positive','Положительный'], Negative:['سلبي','Negative','Отрицательный'], Refused:['رفض التحليل','Refused','Отказ'], Insured:['مؤمَّن عليه','Insured','Застрахован'], NotInsured:['غير مؤمَّن','Not insured','Не застрахован']
+  };
+  function lang(){ try{ return (typeof LANG!=='undefined'&&LANG)||'ar'; }catch(e){ return 'ar'; } }
+  function T(k,o){ var x=TX[k]||[k], l=lang(), s=l==='en'?x[1]:(l==='ru'?x[2]:x[0]); if(o) for(var a in o) s=s.split('{'+a+'}').join(o[a]); return s; }
+  function st(){ S.ui.pex=S.ui.pex||{}; var u=S.ui.pex; if(!u.grp) u.grp='all'; if(!u.stt) u.stt='all'; if(!u.view) u.view='all'; u.q=u.q||''; u.dirty=u.dirty||{}; u.sel=u.sel||{}; return u; }
+  function gs(k){ try{ return String(((S.data&&S.data.settings)||{})[k]||''); }catch(e){ return ''; } }
+  function warn(){ var n=Number(gs('careDays')); if(!(n>0)){ try{ if(typeof careDays==='function') n=Number(careDays()); }catch(e){} } return n>0?n:30; }
+  function grpOf(p){ var c=String(p.citizenship||'').trim(); if(!c) return 'na'; var k=''; try{ if(typeof citKey==='function') k=citKey(c); }catch(e){} if(!k) k=/egypt|مصر|егип/i.test(c)?'Egypt':c; if(k==='Egypt') return 'eg'; return String(p.site||'')==='Russia'?'ruv':'rub'; }
+  function people(){ return ((S.data&&S.data.patients)||[]).filter(function(p){ return p.status!=='Merged'&&p.status!=='Left'&&(p.type==='Employee'||p.type==='Contractor'); }); }
+  function iso(v){ var s=String(v==null?'':v); return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):''; }
+  var EV=[3,6,12,24];
+  function ev0(p){ var n=Math.round(Number(p.examEvery)); return n>=1&&n<=120?n:12; }
+  function cur(p){ var u=st(), d=u.dirty[p.id]; return d?{last:d.last,every:d.every,due:d.due}:{last:iso(p.examLast),every:ev0(p),due:iso(p.examDue)}; }
+  function addMonths(d,n){ var a=String(d).split('-').map(Number); if(a.length!==3||!a[0]) return ''; var y=a[0], m=a[1]-1+Number(n), dd=a[2]; y+=Math.floor(m/12); m=((m%12)+12)%12; var last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); if(dd>last) dd=last; return y+'-'+(m<9?'0':'')+(m+1)+'-'+(dd<10?'0':'')+dd; }
+  function stOf(due){ if(!due) return {k:'none',d:null}; var d=diffDays(today(),due); return {k:d<0?'late':(d<=warn()?'soon':'ok'),d:d}; }
+  function canEdit(){ try{ if(S.mode==='mgmt') return false; if(typeof canWrite==='function'&&!canWrite()) return false; var u=(S.data&&S.data.user)||{}; if(u.role==='admin') return true; var d=S.duty, job=''; if(d&&d.id){ var s=((S.data&&S.data.staff)||[]).filter(function(x){ return x.id===d.id; })[0]; job=(s&&s.job)||d.job||''; } return /doctor|physician|طبيب|دكتور|врач/i.test(String(job)); }catch(e){ return false; } }
+  function pillText(s){ return s.k==='none'?T('none'):(s.k==='late'?T('lateBy',{n:-s.d}):(s.d===0?T('todayIs'):T('inDays',{n:s.d}))); }
+  function pill(s){ return '<span class="pex-pill '+s.k+'">'+esc(pillText(s))+'</span>'; }
+  var ORD={late:0,soon:1,none:2,ok:3};
+  function rowsNow(){
+    var u=st(), q=low(u.q);
+    var all=people().map(function(p){ var c=cur(p); return {p:p,g:grpOf(p),last:c.last,every:c.every,due:c.due,s:stOf(c.due)}; });
+    var inG=all.filter(function(r){ return u.grp==='all'||r.g===u.grp; });
+    var list=inG.filter(function(r){ if(u.view==='due'){ if(r.s.k!=='late'&&r.s.k!=='soon') return false; } else if(u.stt!=='all'&&r.s.k!==u.stt) return false; if(q){ var t=low([r.p.empId,r.p.name,r.p.nameRu,r.p.dept,r.p.job].join(' ')); if(t.indexOf(q)<0) return false; } return true; });
+    list.sort(function(a,b){ return (ORD[a.s.k]-ORD[b.s.k])||(a.due<b.due?-1:(a.due>b.due?1:0))||String(a.p.name||'').localeCompare(String(b.p.name||'')); });
+    return {all:all,inG:inG,list:list};
+  }
+  function nm(p){ var ru=lang()==='ru'&&p.nameRu; return {a:ru?p.nameRu:(p.name||p.nameRu||''), b:ru?(p.name||''):(p.nameRu||'')}; }
+  function nameCell(p){ var n=nm(p); return '<span class="pex-name">'+esc(n.a)+'</span>'+(n.b&&n.b!==n.a?'<div class="pex-sub">'+esc(n.b)+'</div>':''); }
+  function evText(n){ return TX['m'+n]?T('m'+n):(n+' '+T('mo')); }
+  function evOpts(n){ var l=EV.slice(); if(l.indexOf(n)<0) l.push(n); l.sort(function(a,b){ return a-b; }); return l.map(function(x){ return '<option value="'+x+'"'+(x===n?' selected':'')+'>'+esc(evText(x))+'</option>'; }).join(''); }
+  function tableHtml(R,edit){
+    var u=st(), max=u.allRows?R.list.length:Math.min(R.list.length,200), h='';
+    if(!R.list.length) return '<div class="pex-sub" style="padding:18px">'+esc(T('empty'))+'</div>';
+    h+='<table class="pex-tbl"><thead><tr><th class="mark"></th>'+(edit?'<th><input type="checkbox" id="pexAll"></th>':'')+'<th>'+esc(T('no'))+'</th><th>'+esc(T('name'))+'</th><th>'+esc(T('job'))+'</th><th>'+esc(T('grp'))+'</th><th>'+esc(T('hire'))+'</th><th>'+esc(T('last'))+'</th><th>'+esc(T('every'))+'</th><th>'+esc(T('due'))+'</th><th>'+esc(T('st'))+'</th>'+(edit?'<th></th>':'')+'</tr></thead><tbody>';
+    for(var i=0;i<max;i++){ var r=R.list[i], p=r.p, id=esc(p.id), dirty=Object.prototype.hasOwnProperty.call(u.dirty,p.id);
+      h+='<tr class="'+r.s.k+'" data-pexrow="'+id+'"><td class="mark"></td>'+(edit?'<td><input type="checkbox" data-pexsel="'+id+'"'+(u.sel[p.id]?' checked':'')+'></td>':'')+
+        '<td class="ltr">'+esc(p.empId||'')+'</td><td>'+nameCell(p)+'</td><td>'+esc(p.job||'')+(p.dept?'<div class="pex-sub">'+esc(p.dept)+'</div>':'')+'</td><td>'+esc(T(r.g))+'</td><td class="ltr">'+esc(iso(p.hireDate)?fd(iso(p.hireDate)):'—')+'</td>'+
+        '<td>'+(edit?'<input type="date" data-pexlast="'+id+'" max="'+esc(today())+'" value="'+esc(r.last)+'"'+(dirty&&r.last!==iso(p.examLast)?' class="dirty"':'')+'>':'<span class="ltr">'+esc(r.last?fd(r.last):'—')+'</span>')+'</td>'+
+        '<td>'+(edit?'<select data-pexev="'+id+'"'+(dirty&&r.every!==ev0(p)?' class="dirty"':'')+'>'+evOpts(r.every)+'</select>':esc(evText(r.every)))+'</td>'+
+        '<td>'+(edit?'<input type="date" data-pexdue="'+id+'" value="'+esc(r.due)+'"'+(dirty&&r.due!==iso(p.examDue)?' class="dirty"':'')+'>':'<span class="ltr">'+esc(r.due?fd(r.due):'—')+'</span>')+'</td><td data-pexpill="'+id+'">'+pill(r.s)+'</td>'+
+        (edit?'<td><button type="button" class="btn sm" data-pextoday="'+id+'" title="'+esc(T('doneToday'))+'">✓ '+esc(T('doneShort'))+'</button></td>':'')+'</tr>'; }
+    h+='</tbody></table>';
+    if(max<R.list.length) h+='<div style="padding:10px"><span class="pex-sub">'+esc(T('showing',{a:max,b:R.list.length}))+'</span> <button type="button" class="btn sm" id="pexMore">'+esc(T('more'))+'</button></div>';
+    return h;
+  }
+  function saveBar(edit){ if(!edit) return ''; var u=st(), n=Object.keys(u.dirty).length, m=Object.keys(u.sel).filter(function(k){ return u.sel[k]; }).length;
+    return '<span class="pex-sub">'+esc(T('sel',{n:m}))+'</span><label class="pex-sub">'+esc(T('examDate'))+' <input type="date" class="pex-in" id="pexDone" max="'+esc(today())+'" value="'+esc(u.done||'')+'"></label><button type="button" class="btn sm" id="pexApply">'+esc(T('applySel'))+'</button><span style="flex:1"></span><button type="button" class="btn" id="pexUndo"'+(n?'':' disabled')+'>'+esc(T('cancel'))+'</button><button type="button" class="btn pri" id="pexSave"'+(n?'':' disabled')+'>'+esc(T('save',{n:n}))+'</button>'; }
+  function logos(){ var main='', cl=''; try{ main=gs('logoMain')||(typeof LOGO_C!=='undefined'?LOGO_C:''); }catch(e){} cl=gs('logoClient'); return {main:main,client:cl,clinic:gs('clinicName')||'MEDCALL',clientName:gs('clientName')}; }
+  function scopeText(){ var u=st(); return (u.view==='due'?T('tabDue'):T('tabAll'))+' · '+T(u.grp)+(u.view!=='due'&&u.stt!=='all'?' · '+T(u.stt,{n:warn()}):''); }
+  function printHtml(R){
+    var L=logos(), h='<div class="pex-print"><div class="pex-ph"><div>'+(L.main?'<img src="'+esc(L.main)+'" alt="MEDCALL">':'<b>MEDCALL</b>')+'</div><div style="text-align:center"><h2>'+esc(T('title'))+'</h2><div>'+esc(L.clinic)+(L.clientName?' · '+esc(T('with_'))+' '+esc(L.clientName):'')+'</div><div style="font-size:12px">'+esc(scopeText())+' · '+esc(T('asOf'))+' '+esc(fd(today()))+' · '+esc(T('count'))+': '+R.list.length+'</div></div><div>'+(L.client?'<img src="'+esc(L.client)+'" alt="">':'<b>'+esc(L.clientName)+'</b>')+'</div></div>';
+    h+='<table class="pex-pt"><thead><tr><th>#</th><th>'+esc(T('no'))+'</th><th>'+esc(T('name'))+'</th><th>'+esc(T('nameRu'))+'</th><th>'+esc(T('jobOnly'))+'</th><th>'+esc(T('dept'))+'</th><th>'+esc(T('grp'))+'</th><th>'+esc(T('hire'))+'</th><th>'+esc(T('last'))+'</th><th>'+esc(T('due'))+'</th><th>'+esc(T('st'))+'</th></tr></thead><tbody>';
+    R.list.forEach(function(r,i){ var p=r.p; h+='<tr><td>'+(i+1)+'</td><td>'+esc(p.empId||'')+'</td><td>'+esc(p.name||'')+'</td><td>'+esc(p.nameRu||'')+'</td><td>'+esc(p.job||'')+'</td><td>'+esc(p.dept||'')+'</td><td>'+esc(T(r.g))+'</td><td>'+esc(iso(p.hireDate)?fd(iso(p.hireDate)):'')+'</td><td>'+esc(r.last?fd(r.last):'')+'</td><td>'+esc(r.due?fd(r.due):'')+'</td><td>'+esc(pillText(r.s))+'</td></tr>'; });
+    return h+'</tbody></table><div style="margin-top:26px;font-size:12px">'+esc(T('sign'))+': ____________________</div></div>';
+  }
+  function pageHtml(){
+    var u=st(), R=rowsNow(), edit=canEdit(), h='<div id="pexRoot">';
+    var gc={all:R.all.length,eg:0,rub:0,ruv:0,na:0}; R.all.forEach(function(r){ gc[r.g]++; });
+    var sc={late:0,soon:0,ok:0,none:0}; R.inG.forEach(function(r){ sc[r.s.k]++; });
+    var dueN=0; R.all.forEach(function(r){ if(r.s.k==='late'||r.s.k==='soon') dueN++; });
+    var admin=((S.data&&S.data.user)||{}).role==='admin'&&S.mode!=='mgmt';
+    h+='<div class="pex-top"><div class="pex-tabs"><button type="button" data-pexv="all"'+(u.view==='all'?' class="on"':'')+'>'+esc(T('tabAll'))+'<b>'+gc.all+'</b></button><button type="button" data-pexv="due"'+(u.view==='due'?' class="on"':'')+'>'+esc(T('tabDue'))+'<b>'+dueN+'</b></button></div>'+
+      '<span style="flex:1"></span><button type="button" class="btn sm" id="pexPdf">🖨 '+esc(T('pdf'))+'</button><button type="button" class="btn sm" id="pexXls">⬇ '+esc(T('excel'))+'</button></div>';
+    h+='<div class="pex-bar">'+['all','eg','rub','ruv','na'].filter(function(g){ return g!=='na'||gc.na; }).map(function(g){ return '<button type="button" class="pex-chip'+(u.grp===g?' on':'')+'" data-pexg="'+g+'">'+esc(T(g))+'<b>'+gc[g]+'</b></button>'; }).join('')+'</div>';
+    if(u.view==='due') h+='<div class="pex-sub" style="margin:0 0 10px">'+esc(T('dueHint',{n:warn()}))+'</div>';
+    else h+='<div class="pex-stats">'+['late','soon','none','ok'].map(function(k){ return '<button type="button" class="pex-stat '+k+(u.stt===k?' on':'')+'" data-pexs="'+k+'"><span class="n">'+sc[k]+'</span>'+esc(T(k,{n:warn()}))+'</button>'; }).join('')+'</div>';
+    h+='<div class="pex-bar"><input type="search" class="pex-in" id="pexQ" style="flex:1;min-width:220px" placeholder="'+esc(T('search'))+'" value="'+esc(u.q)+'">'+
+      (admin?'<label class="pex-sub">'+esc(T('warnDays'))+' <input type="number" class="pex-in" id="pexDays" min="30" max="365" style="width:80px" value="'+warn()+'"></label><button type="button" class="btn sm" id="pexDaysSet">'+esc(T('set'))+'</button>':'')+'</div>';
+    if(!edit) h+='<div class="pex-sub" style="margin:0 0 8px">'+esc(T('ro'))+'</div>';
+    h+='<div class="pex-wrap" id="pexBody">'+tableHtml(R,edit)+'</div>';
+    if(edit) h+='<div class="pex-save" id="pexBar">'+saveBar(true)+'</div>';
+    return h+'<div id="pexPrint"></div></div>';
+  }
+  function repaint(){ var R=rowsNow(), edit=canEdit(), b=$('#pexBody'); if(!b) return; b.innerHTML=tableHtml(R,edit); var s=$('#pexBar'); if(s) s.innerHTML=saveBar(edit); bindTable(); bindBar(); }
+  function setField(id,f,val){
+    var u=st(), p=people().filter(function(x){ return x.id===id; })[0]; if(!p) return;
+    var o={last:iso(p.examLast),every:ev0(p),due:iso(p.examDue)}, c=cur(p);
+    if(f==='every') val=Math.round(Number(val))||12;
+    c[f]=val;
+    if((f==='last'||f==='every')&&c.last) c.due=addMonths(c.last,c.every);
+    if(c.last===o.last&&c.every===o.every&&c.due===o.due) delete u.dirty[id]; else u.dirty[id]=c;
+    var tr=document.querySelector('[data-pexrow="'+id+'"]');
+    if(tr){ var s=stOf(c.due); tr.className=s.k; var pc=tr.querySelector('[data-pexpill]'); if(pc) pc.innerHTML=pill(s);
+      var a=tr.querySelector('[data-pexlast]'), e=tr.querySelector('[data-pexev]'), d=tr.querySelector('[data-pexdue]');
+      if(a){ if(a.value!==c.last) a.value=c.last; a.className=c.last!==o.last?'dirty':''; }
+      if(e){ if(Number(e.value)!==c.every) e.innerHTML=evOpts(c.every); e.className=c.every!==o.every?'dirty':''; }
+      if(d){ if(d.value!==c.due) d.value=c.due; d.className=c.due!==o.due?'dirty':''; } }
+    var bar=$('#pexBar'); if(bar){ bar.innerHTML=saveBar(true); bindBar(); }
+  }
+  function bindTable(){
+    var u=st();
+    [['data-pexlast','last'],['data-pexdue','due']].forEach(function(z){
+      $$('#pexBody ['+z[0]+']').forEach(function(i){
+        i.onchange=function(){ var v=i.value||''; if(v&&(v<'2000-01-01'||v>'2100-12-31')) return; setField(i.getAttribute(z[0]),z[1],v); };
+        i.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); var k=$$('#pexBody ['+z[0]+']').indexOf(i); i.onchange(); var all2=$$('#pexBody ['+z[0]+']'); if(all2[k+1]) all2[k+1].focus(); } };
+      });
+    });
+    $$('#pexBody [data-pexev]').forEach(function(e){ e.onchange=function(){ setField(e.getAttribute('data-pexev'),'every',e.value); }; });
+    $$('#pexBody [data-pexsel]').forEach(function(c){ c.onchange=function(){ var id=c.getAttribute('data-pexsel'); if(c.checked) u.sel[id]=1; else delete u.sel[id]; var bar=$('#pexBar'); if(bar){ bar.innerHTML=saveBar(true); bindBar(); } }; });
+    var a=$('#pexAll'); if(a) a.onchange=function(){ $$('#pexBody [data-pexsel]').forEach(function(c){ c.checked=a.checked; var id=c.getAttribute('data-pexsel'); if(a.checked) u.sel[id]=1; else delete u.sel[id]; }); var bar=$('#pexBar'); if(bar){ bar.innerHTML=saveBar(true); bindBar(); } };
+    $$('#pexBody [data-pextoday]').forEach(function(b){ b.onclick=function(){ setField(b.getAttribute('data-pextoday'),'last',today()); }; });
+    var m=$('#pexMore'); if(m) m.onclick=function(){ u.allRows=1; repaint(); };
+  }
+  function bindBar(){
+    var u=st();
+    var d=$('#pexDone'); if(d) d.onchange=function(){ u.done=d.value||''; };
+    var ap=$('#pexApply'); if(ap) ap.onclick=function(){ var ids=Object.keys(u.sel).filter(function(k){ return u.sel[k]; }), dt=($('#pexDone')||{}).value||''; if(!ids.length||!dt){ toast(T('pickFirst'),true); return; } ids.forEach(function(id){ setField(id,'last',dt); }); u.sel={}; repaint(); };
+    var un=$('#pexUndo'); if(un) un.onclick=function(){ u.dirty={}; render(); };
+    var sv=$('#pexSave'); if(sv) sv.onclick=function(){
+      var list=Object.keys(u.dirty).map(function(id){ var d=u.dirty[id]; return {id:id,last:d.last,every:d.every,due:d.due}; }); if(!list.length||u.busy) return;
+      u.busy=1; sv.disabled=true;
+      call('api_pexSave',list).then(function(r){ u.busy=0; var by={}; ((r&&r.rows)||[]).forEach(function(x){ by[x.id]=x; });
+        ((S.data&&S.data.patients)||[]).forEach(function(p){ var x=by[p.id]; if(x){ p.examDue=x.examDue; p.examLast=x.examLast; p.examEvery=x.examEvery; if(x.rev!==undefined) p.rev=x.rev; if(x.updatedAt) p.updatedAt=x.updatedAt; if(x.updatedBy) p.updatedBy=x.updatedBy; delete u.dirty[p.id]; } });
+        toast(T('saved',{n:(r&&r.saved)||0})); render();
+      }).catch(function(e){ u.busy=0; sv.disabled=false; toast(errMsg(e),true); });
+    };
+  }
+  function xls(){
+    var R=rowsNow(), L=logos(), head=[T('no'),T('name'),T('nameRu'),T('jobOnly'),T('dept'),T('grp'),T('hire'),T('last'),T('months'),T('due'),T('left'),T('st')];
+    var data=R.list.map(function(r){ var p=r.p; return [p.empId||'',p.name||'',p.nameRu||'',p.job||'',p.dept||'',T(r.g),iso(p.hireDate)?fd(iso(p.hireDate)):'',r.last?fd(r.last):'',r.every,r.due?fd(r.due):'',r.s.d===null?'':r.s.d,pillText(r.s)]; });
+    var title=[['MEDCALL — '+L.clinic+(L.clientName?' — '+T('with_')+' '+L.clientName:'')],[T('title')+' · '+scopeText()+' · '+T('asOf')+' '+fd(today())+' · '+T('count')+': '+data.length],[]];
+    var styles={0:2,1:3}; styles[title.length]=1;
+    XL.download(T('file')+' '+today(),[{name:T('file'),rows:title.concat([head]).concat(data),widths:[10,34,34,28,34,18,13,13,10,13,10,18],styles:styles}]);
+  }
+  function pdf(){ var box=$('#pexPrint'); if(!box) return; box.innerHTML=printHtml(rowsNow()); document.body.classList.add('pex-printing'); var done=function(){ document.body.classList.remove('pex-printing'); window.removeEventListener('afterprint',done); }; window.addEventListener('afterprint',done); setTimeout(function(){ try{ window.print(); }catch(e){} setTimeout(done,1500); },150); }
+  function counts(){ var a=0,b=0; try{ people().forEach(function(p){ var s=stOf(iso(p.examDue)); if(s.k==='late') a++; else if(s.k==='soon') b++; }); }catch(e){} return {late:a,soon:b}; }
+
+  /* ----- quick lookup ----- */
+  var Q={open:false,q:'',id:''};
+  function qVisits(pid){ var v=[]; try{ v=((typeof D!=='undefined'&&D&&D.active)||(S.data&&S.data.visits)||[]); }catch(e){ v=(S.data&&S.data.visits)||[]; } return v.filter(function(x){ return x.patientId===pid&&x.status!=='Cancelled'; }).sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||''))||String(b.timeIn||'').localeCompare(String(a.timeIn||'')); }); }
+  function qFind(q){ q=low(q); if(q.length<2) return []; var all=((S.data&&S.data.patients)||[]).filter(function(p){ return p.status!=='Merged'; }), ex=[], st2=[], inc=[];
+    all.forEach(function(p){ var e=String(p.empId||''), t=low([p.name,p.nameRu,p.id,p.nationalId].join(' ')); if(e&&e===q) ex.push(p); else if((e&&e.indexOf(q)===0)||low(p.name).indexOf(q)===0||low(p.nameRu).indexOf(q)===0) st2.push(p); else if(t.indexOf(q)>=0) inc.push(p); });
+    return ex.concat(st2,inc).slice(0,7); }
+  function qCard(p){
+    var h='', n=nm(p), t=today(), row=function(k,v){ return v?'<tr><td>'+esc(k)+'</td><td>'+v+'</td></tr>':''; };
+    h+='<div style="font-weight:700;font-size:15px">'+esc(n.a)+'</div>'+(n.b&&n.b!==n.a?'<div class="pex-sub">'+esc(n.b)+'</div>':'')+'<div class="pex-sub" style="margin:2px 0 10px">'+esc([p.empId,p.job,(p.type==='Employee'||p.type==='Contractor')?T(grpOf(p)):''].filter(Boolean).join(' · '))+'</div>';
+    if(String(p.allergy||'').trim()) h+='<span class="qlk-flag r">⚠ '+esc(T('qAllergy'))+': <b>'+esc(p.allergy)+'</b></span>';
+    if(String(p.chronic||'').trim()) h+='<span class="qlk-flag a">'+esc(T('qChronic'))+': <b>'+esc(p.chronic)+'</b></span>';
+    if(String(p.regMeds||'').trim()) h+='<span class="qlk-flag b">'+esc(T('qMeds'))+': <b>'+esc(p.regMeds)+'</b></span>';
+    var vs=qVisits(p.id), kv='';
+    var last=iso(p.examLast), due=iso(p.examDue);
+    if(last||due||p.type==='Employee') kv+=row(T('qExam'),(last?esc(T('last'))+' <span class="ltr">'+esc(fd(last))+'</span> · ':'')+(due?esc(T('due'))+' <span class="ltr">'+esc(fd(due))+'</span> ':'')+pill(stOf(due)));
+    var lv=vs.filter(function(x){ return x.workStatus==='Sick Leave'; }), on=lv.filter(function(x){ return !iso(x.actualReturn)&&iso(x.expectedReturn)&&iso(x.expectedReturn)>t; })[0];
+    kv+=row(T('qLeave'),on?'<span class="pex-pill soon">'+esc(T('qOnLeave',{d:fd(iso(on.expectedReturn))}))+'</span>':(lv[0]?esc(T('qLastLeave',{n:lv[0].sickDays||'?',d:fd(iso(lv[0].date))})):esc(T('qNo'))));
+    var dt=((S.data&&S.data.drugTests)||[]).filter(function(x){ return x.patientId===p.id; }).sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+    if(dt.length){ var bad=dt.filter(function(x){ return x.result&&x.result!=='Negative'; }), r0=dt[0].result||'';
+      kv+=row(T('qDrug'),'<span class="pex-pill '+(r0==='Negative'?'ok':(r0?'late':'none'))+'">'+esc(T('qDrugLast',{r:TX[r0]?T(r0):(r0||'—'),d:fd(iso(dt[0].date))}))+'</span>'+(bad.length?'<div style="color:var(--red,#b42318);margin-top:3px">'+esc(T('qDrugFlag',{n:bad.length}))+'</div>':'')); }
+    else kv+=row(T('qDrug'),esc(T('qNo')));
+    if(vs[0]){ var n90=vs.filter(function(x){ return iso(x.date)&&diffDays(iso(x.date),t)<=90; }).length; kv+=row(T('qVisit'),esc(vs[0].diagnosis||'—')+' · <span class="ltr">'+esc(fd(iso(vs[0].date)))+'</span><div class="pex-sub">'+esc(T('qVisits90',{n:n90}))+'</div>'); } else kv+=row(T('qVisit'),esc(T('qNo')));
+    if(p.insurance) kv+=row(T('qIns'),esc(p.insurance==='Insured'?T('Insured'):(p.insurance==='Not Insured'?T('NotInsured'):p.insurance))+(p.insCompany?' · '+esc(p.insCompany):'')+(iso(p.insExpiry)?' · <span class="ltr">'+esc(T('qExp',{d:fd(iso(p.insExpiry))}))+'</span>':''));
+    if(iso(p.hireDate)) kv+=row(T('qHire'),'<span class="ltr">'+esc(fd(iso(p.hireDate)))+'</span>');
+    h+='<table class="qlk-kv">'+kv+'</table><button type="button" class="btn pri" id="qlkOpen" style="width:100%;margin-top:10px">'+esc(T('qOpen'))+'</button>';
+    return h;
+  }
+  function qPaint(){
+    var box=$('#qlkBox'); if(!box) return; var res=$('#qlkRes'), out=$('#qlkOut'), list=qFind(Q.q);
+    if(Q.id&&!list.some(function(p){ return p.id===Q.id; })) Q.id='';
+    if(!Q.id&&list.length===1) Q.id=list[0].id;
+    res.innerHTML=(list.length>1&&!Q.id)?'<div class="res">'+list.map(function(p){ var n=nm(p); return '<button type="button" data-qlk="'+esc(p.id)+'"><b>'+esc(n.a)+'</b> <span class="pex-sub">'+esc([p.empId,p.job].filter(Boolean).join(' · '))+'</span></button>'; }).join('')+'</div>':'';
+    $$('#qlkRes [data-qlk]').forEach(function(b){ b.onclick=function(){ Q.id=b.getAttribute('data-qlk'); qPaint(); }; });
+    var p=Q.id?((S.data&&S.data.patients)||[]).filter(function(x){ return x.id===Q.id; })[0]:null;
+    out.innerHTML=p?qCard(p):(low(Q.q).length>=2&&!list.length?'<div class="pex-sub">'+esc(T('qNone'))+'</div>':'');
+    var o=$('#qlkOpen'); if(o) o.onclick=function(){ var id=Q.id; qClose(); try{ if(typeof openPatient==='function') openPatient(id); }catch(e){} };
+  }
+  function qClose(){ Q.open=false; var b=$('#qlkBox'); if(b) b.parentNode.removeChild(b); var t=$('#qlkBtn'); if(t) t.classList.remove('on'); }
+  function qOpen(){
+    if(Q.open){ qClose(); return; } Q.open=true; Q.q=''; Q.id='';
+    var t=$('#qlkBtn'); if(t) t.classList.add('on');
+    var box=document.createElement('div'); box.id='qlkBox'; box.setAttribute('role','dialog'); box.setAttribute('aria-label',T('qTitle'));
+    box.innerHTML='<div class="hd"><b style="flex:1">⚡ '+esc(T('qTitle'))+'</b><button type="button" class="btn sm ghost" id="qlkX" aria-label="close">✕</button></div><input type="search" class="pex-in" id="qlkQ" style="width:100%;margin-bottom:8px" placeholder="'+esc(T('qPh'))+'"><div id="qlkRes"></div><div id="qlkOut"></div>';
+    document.body.appendChild(box);
+    $('#qlkX').onclick=qClose;
+    var q=$('#qlkQ'), tm=null; q.oninput=function(){ clearTimeout(tm); tm=setTimeout(function(){ Q.q=q.value||''; Q.id=''; qPaint(); },160); };
+    q.onkeydown=function(e){ if(e.key==='Escape') qClose(); };
+    setTimeout(function(){ try{ q.focus(); }catch(e){} },30);
+  }
+  function qButton(){
+    var have=$('#qlkBtn'), show=!!(S.data&&S.data.patients&&S.data.user);
+    if(!show){ if(have) have.parentNode.removeChild(have); if(Q.open) qClose(); return; }
+    if(have){ have.title=T('qTitle'); return; }
+    var b=document.createElement('button'); b.type='button'; b.id='qlkBtn'; b.title=T('qTitle'); b.setAttribute('aria-label',T('qTitle'));
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.2L9 22l10-12.2h-6.3L13.5 2z"/></svg>';
+    b.onclick=qOpen; document.body.appendChild(b);
+  }
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&Q.open) qClose(); });
+
+  try{
+    NAV.push(['pex','🩺',TX.title[0]]);
+    NAV_ICONS.pex='<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8.5 15.5l2.2 2.2 4.8-4.8"/>';
+    NAV_GROUPS.forEach(function(g){ if(g[1].indexOf('drug')>=0&&g[1].indexOf('pex')<0) g[1].push('pex'); });
+    try{ if(window.I18N){ I18N.en[TX.title[0]]=TX.title[1]; I18N.ru[TX.title[0]]=TX.title[2]; } }catch(e){}
+    try{ if(window.PERM_PAGES) for(var r in PERM_PAGES) if(PERM_PAGES[r]&&typeof PERM_PAGES[r]==='object') PERM_PAGES[r].pex=1; }catch(e){}
+    PAGES.pex=pageHtml;
+    AFTER.pex=function(){
+      var u=st();
+      $$('#pexRoot [data-pexv]').forEach(function(b){ b.onclick=function(){ u.view=b.getAttribute('data-pexv'); u.allRows=0; render(); }; });
+      $$('#pexRoot [data-pexg]').forEach(function(b){ b.onclick=function(){ u.grp=b.getAttribute('data-pexg'); u.allRows=0; render(); }; });
+      $$('#pexRoot [data-pexs]').forEach(function(b){ b.onclick=function(){ var k=b.getAttribute('data-pexs'); u.stt=u.stt===k?'all':k; u.allRows=0; render(); }; });
+      var q=$('#pexQ'), tm=null; if(q) q.oninput=function(){ clearTimeout(tm); tm=setTimeout(function(){ u.q=q.value||''; u.allRows=0; repaint(); },220); };
+      var x=$('#pexXls'); if(x) x.onclick=function(){ try{ xls(); }catch(e){ toast(errMsg(e),true); } };
+      var pp=$('#pexPdf'); if(pp) pp.onclick=function(){ try{ pdf(); }catch(e){ toast(errMsg(e),true); } };
+      var ds=$('#pexDaysSet'); if(ds) ds.onclick=function(){ var n=Math.round(Number(($('#pexDays')||{}).value)); if(!(n>=30&&n<=365)){ toast(T('min30'),true); return; } ds.disabled=true; call('api_pexDays',n).then(function(r){ S.data.settings=S.data.settings||{}; S.data.settings.careDays=String((r&&r.days)||n); render(); }).catch(function(e){ ds.disabled=false; toast(errMsg(e),true); }); };
+      bindTable(); bindBar();
+      if(!u.synced){ u.synced=1; call('api_pexInfo').then(function(r){ if(r&&r.days&&Number(r.days)!==warn()){ S.data.settings=S.data.settings||{}; S.data.settings.careDays=String(r.days); if(S.page==='pex') render(); } }).catch(function(){}); }
+    };
+    try{ if(typeof careProfile==='function'){ var cp0=careProfile; careProfile=function(p){ var h=cp0.apply(this,arguments); try{ if(p&&iso(p.examLast)) h+='<div class="muted small" style="margin-top:8px">'+esc(T('lastL'))+': <b class="ltr">'+esc(fd(iso(p.examLast)))+'</b> · '+esc(T('every'))+': '+esc(evText(ev0(p)))+'</div>'; }catch(e){} return h; }; } }catch(e){}
+    var rn0=renderNav; renderNav=function(){ rn0.apply(this,arguments); try{ var c=counts(), n=c.late+c.soon, b=document.querySelector('#nav [data-page="pex"]'); if(b&&n&&!b.querySelector('.cnt')){ var s=document.createElement('span'); s.className='cnt'; s.textContent=n; b.appendChild(s); } }catch(e){} try{ qButton(); }catch(e){} };
+    var pd0=PAGES.dashboard; PAGES.dashboard=function(){ var h=pd0.apply(this,arguments); try{ var c=counts(); if(c.late||c.soon) h='<button type="button" class="pex-dash'+(c.late?' late':'')+' no-print" data-pexgo="1">🩺 '+esc(T('dash',{a:c.late,b:c.soon,n:warn()}))+'</button>'+h; }catch(e){} return h; };
+    var ad0=AFTER.dashboard; AFTER.dashboard=function(){ if(ad0) ad0.apply(this,arguments); try{ var b=document.querySelector('[data-pexgo]'); if(b) b.onclick=function(){ var u=st(); u.grp='all'; u.stt='all'; u.view='due'; go('pex'); }; }catch(e){} };
+  }catch(e){ try{ console.error('periodic exam board',e); }catch(x){} }
+})();
+</script>
+
 </body>
 </html>
