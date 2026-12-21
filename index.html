@@ -22845,6 +22845,24 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
       else if(k==='original') o.original=val; else if(k==='final diagnosis on sheet') o.fdx=val;
       else if(k==='nurse'||k==='company'||k==='old archive'||k==='src') return; else o.free.push(seg); });
     return o; }
+
+  /* complaint in the patient's words, in English: the chips chosen on the case form (CMP_T / CMP_DUR) + common hand-typed phrases */
+  var CMPX=[['غيار علي الجرح','Wound dressing'],['غيار على الجرح','Wound dressing'],['غيار','Wound dressing'],['ارتجاع في المرىء','Acid reflux'],['ارتجاع في المريء','Acid reflux'],['ارتجاع','Acid reflux'],['حساسيه بالجلد','Skin allergy'],['حساسية بالجلد','Skin allergy'],['التهاب بالخصية اليسري','Left testicular pain'],['التهاب بالخصية اليسرى','Left testicular pain'],
+    ['الم اسفل الظهر','Lower back pain'],['ألم أسفل الظهر','Lower back pain'],['الم بالبطن','Abdominal pain'],['ألم بالبطن','Abdominal pain'],['وجع بطن','Abdominal pain'],['ألم بالاذن اليمني','Right ear pain'],['ألم بالأذن اليمنى','Right ear pain'],['الم بالاذن','Ear pain'],['وجع ودن','Ear pain'],
+    ['كدمة بالكاحل','Ankle bruise'],['كسر قديم','Old fracture'],['براحة اليد اليمني','of the right palm'],['براحة اليد اليمنى','of the right palm'],['منذ شهر','for a month'],['من اسبوعين','for 2 weeks'],['من أسبوعين','for 2 weeks'],['من اسبوع','for a week'],['من شهر','for a month'],['من نصف ساعة','for half an hour'],['من ساعة','for an hour'],['من ساعتين','for 2 hours'],
+    ['تعب','Fatigue'],['سعال','Cough'],['حرارة','Fever'],['اسهال','Diarrhea'],['قيء','Vomiting'],['ترجيع','Vomiting'],['وجع','Pain'],['ألم','Pain'],['الم','Pain'],['متابعه','Follow-up']];
+  function cmpEn(raw){ raw=tx(raw); if(!raw) return ''; var M=[];
+    try{ (window.CMP_T||[]).concat(window.CMP_DUR||[]).forEach(function(t){ if(t&&t[1]){ M.push([t[0],t[1]]); if(t[2]) M.push([t[2],t[1]]); } }); }catch(e){}
+    try{ if(typeof CMP_T!=='undefined') CMP_T.concat(typeof CMP_DUR!=='undefined'?CMP_DUR:[]).forEach(function(t){ M.push([t[0],t[1]]); if(t[2]) M.push([t[2],t[1]]); }); }catch(e){}
+    M=M.concat(CMPX).sort(function(a,b){ return b[0].length-a[0].length; });
+    var out=[]; raw.split(/\s*[،,؛;\/+\n]\s*|\s+و\s*(?=\S)/).forEach(function(p){ p=tx(p); if(!p) return; var q=p;
+      var T=[]; M.forEach(function(m){ if(m[0]&&q.indexOf(m[0])>=0){ q=q.split(m[0]).join(' \u0001'+T.length+'\u0001 '); T.push(m[1]); } });
+      q=q.replace(/(?:في\s+|ب)?(ال)?(يد|ايد|إيد|رجل|عين|ودن|أذن|اذن|كتف|ركبة|صباع|إصبع)\s+(ال)?(يمين|يمنى|يمني|شمال|يسرى|يسري)/g,function(x,a,b,c,d){ var P={'يد':'hand','ايد':'hand','إيد':'hand','رجل':'leg','عين':'eye','ودن':'ear','أذن':'ear','اذن':'ear','كتف':'shoulder','ركبة':'knee','صباع':'finger','إصبع':'finger'}; return ' of the '+(/يم/.test(d)?'right':'left')+' '+P[b]+' '; });
+      q=q.replace(/\u0001(\d+)\u0001/g,function(x,k){ return T[+k]; });
+      q=q.replace(/(^|\s)من\s+(\d+)\s*(m|min|د|دقيقة|دقايق)?(?=\s|$)/g,function(x,a,n,u){ return a+'for '+n+(u?' min':''); }).replace(/(^|\s)(بال|في|من|منذ)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+      if(!q) return; var dur=/^(since|for)\b/i.test(q);
+      if(dur&&out.length) out[out.length-1]+=' '+q; else out.push(q.charAt(0).toUpperCase()+q.slice(1)); });
+    return out.join(', '); }
   function icdOf(v){ var c=tx(v.icd); if(c) return c; var d=tx(v.diagnosis).toLowerCase(), R=(S.data&&S.data.ref)||[]; for(var i=0;i<R.length;i++) if(tx(R[i].diagnosis).toLowerCase()===d&&tx(R[i].icd)) return tx(R[i].icd); return ''; }
   function ageOf(v,p){ var a=tx(v.age); if(a) return a; var d=iso(p.dob), c=iso(v.date)||today(); if(!d) return ''; var y=Number(c.slice(0,4))-Number(d.slice(0,4)); if(c.slice(5)<d.slice(5)) y--; return y>=0&&y<120?String(y):''; }
   function painTx(x){ var t=tx(x); if(t==='') return ''; var n=Number(t); if(isNaN(n)) return t; return n===0?'No pain (0/10)':(n+'/10'); }
@@ -22861,7 +22879,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var chronic=tx(p.chronic), reg=tx(p.regMeds);
     var past=(chronic||'No chronic diseases')+' · '+(reg?'Regular medications: '+reg:'No regular medications');
     var bp=num(v.bpSys)?(num(v.bpSys)+' / '+num(v.bpDia)):'', spo=num(v.spo2), rbs=num(v.rbs);
-    var cmp=en(v.complaint)||tx(np.original)||tx(v.diagnosis), hpi=np.hpi||np.free.join(' · ')||(cmp?'Patient presented with '+cmp.toLowerCase()+'.':'');
+    var cmp=cmpEn(v.complaint)||tx(np.original)||tx(v.diagnosis), hpi=np.hpi||np.free.join(' · ')||(cmp?'Patient presented with '+cmp.toLowerCase()+'.':'');
     var rrv=num(v.rr)||np.rr||'', pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
     var plan=[np.action,medsEn(v.meds),np.meds]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
     var ws=en(v.workStatus); if(ws) plan.push(ws+(tx(v.sickDays)?' ('+tx(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+')':''));
