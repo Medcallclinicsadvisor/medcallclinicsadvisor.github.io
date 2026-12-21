@@ -23014,5 +23014,142 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
 })();
 </script>
 
+<script>
+/* ---------- Tetanus record (add-on, 21 Dec 2026) ----------
+   Patients.vax = JSON list of doses [{id,v:'tt',d:'b',date:'YYYY-MM-DD'|'YYYY',approx,prod,src:'clinic'|'card'|'said',visit,by,at}].
+   Childhood (compulsory) vaccination is taken as done for everyone, so what matters is when the last dose was:
+   clean minor wound -> dose if 10 years or more / not known;  dirty wound -> dose if 5 years or more / not known.
+   TIG is suggested only when the doctor marks that the worker was NOT vaccinated as a child (or it is unknown) and the wound is dirty. */
+(function(){
+  var SRC={clinic:'اتدّت في العيادة',card:'كارت التطعيم',said:'العامل قال'};
+  var WOUND=/wound|lacer|\bcuts?\b|burn|scald|\bbit(e|ten)\b|punct|\bstab(bed|\b)|abras|graze|scratch|rusty nail|(by|on) a nail|splinter|crush|amput|avuls|degloving|open fracture|frostbite|foreign body|sutur|stitch|dressing|جرح|اتعور|حرق|عض[ةه]?|خدش|مسمار|غرز|خياط|شظي|سلك|تهتك|كسر مفتوح|قطع في|غيار/i;
+  var WICD=/^(T14\.1|T1[45]\.|S[0-9][1]\.|T2[0-9]|T3[0-2]|W5[45]|T63)/i;
+  var B={lt5:'أقل من 5 سنين',m510:'من 5 لـ 10 سنين',gt10:'أكتر من 10 سنين / وهو صغير بس',unk:'مش فاكر'};
+  function L(p){ try{ var a=p&&p.vax?(typeof p.vax==='string'?JSON.parse(p.vax):p.vax):[]; return Array.isArray(a)?a.filter(function(x){ return x&&x.v==='tt'; }):[]; }catch(e){ return []; } }
+  function all(p){ try{ var a=p&&p.vax?(typeof p.vax==='string'?JSON.parse(p.vax):p.vax):[]; return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+  function Dt(s){ s=String(s||''); if(/^\d{4}$/.test(s)) s+='-07-01'; var t=Date.parse(s.slice(0,10)); return isNaN(t)?null:new Date(t); }
+  function now0(){ var t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+  function yrs(a,b){ return (a-b)/(365.25*864e5); }
+  function show(x){ var s=String(x.date||''); return (x.approx?'حوالي ':'')+(/^\d{4}$/.test(s)?s:fd(s.slice(0,10))); }
+  function last(p){ var ds=L(p).slice().sort(function(a,b){ return String(a.date)<String(b.date)?-1:1; }); return ds.length?ds[ds.length-1]:null; }
+  function bucketOf(y){ return y<5?'lt5':(y<10?'m510':'gt10'); }
+  /* advice: bucket + dirty -> {need, tig, txt} */
+  function advise(bk,dirty,noPrim){
+    var need=bk==='unk'||bk==='gt10'||(dirty&&bk==='m510');
+    var tig=!!(dirty&&noPrim);
+    var why=bk==='unk'?'مش فاكر آخر جرعة':(bk==='gt10'?'آخر جرعة من أكتر من 10 سنين':(bk==='m510'?'آخر جرعة من 5 لـ 10 سنين':'آخر جرعة من أقل من 5 سنين'));
+    var rule=dirty?'الجرح ملوث: محتاج جرعة لو عدّى 5 سنين أو مش معروف':'الجرح نضيف: محتاج جرعة لو عدّى 10 سنين أو مش معروف';
+    if(noPrim) need=true; return {need:need,tig:tig,why:noPrim?'تطعيم الطفولة ناقص أو مجهول أو ضعف مناعة':why,rule:rule}; }
+  /* status for the file / list */
+  function stat(p){ var x=last(p), today=now0();
+    if(!x) return {k:'unk',t:'مش متسجل — غالباً آخر جرعة وهو صغير',clean:'ياخد جرعة',dirty:'ياخد جرعة'};
+    var d=Dt(x.date), y=yrs(today,d), c=new Date(d.getTime()); c.setFullYear(c.getFullYear()+10); var w=new Date(d.getTime()); w.setFullYear(w.getFullYear()+5);
+    if(y>=10) return {k:'due',t:'محتاج منشطة (آخر جرعة '+show(x)+')',clean:'ياخد جرعة',dirty:'ياخد جرعة',x:x,y:y};
+    return {k:y>=5?'mid':'ok',t:'آخر جرعة '+show(x),clean:'محمي لحد '+(c.getMonth()+1)+'/'+c.getFullYear(),dirty:y>=5?'ياخد جرعة':'محمي لحد '+(w.getMonth()+1)+'/'+w.getFullYear(),x:x,y:y}; }
+  var PILL={ok:'g',mid:'a',due:'a',unk:'n'};
+  function pill(s){ return badge(PILL[s.k]||'n',(s.k==='ok'?'✓ ':s.k==='unk'?'? ':'⏳ ')+s.t); }
+  function save(pid,list){ var p=D.pById[pid]; var js=JSON.stringify(list);
+    return call('api_vaxSave',pid,js).then(function(r){ if(r&&r.patient){ for(var k in r.patient) p[k]=r.patient[k]; } else p.vax=js; return p; }); }
+  function yearAgo(n){ return String(new Date().getFullYear()-n); }
+  /* ---- dose dialog ---- */
+  function doseDlg(pid,o){ o=o||{}; var p=(D.pById||{})[pid]; if(!p) return;
+    var opt=function(m,sel){ return Object.keys(m).map(function(k){ return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(m[k])+'</option>'; }).join(''); };
+    openModal({title:'💉 تسجيل جرعة تيتانوس — ',tdata:p.name,size:'narrow',
+      body:'<div class="grid g2" style="gap:12px">'+
+        '<label class="fld"><span>التاريخ</span><input type="date" id="vxT" value="'+esc(o.date||today())+'"></label>'+
+        '<label class="fld"><span>النوع</span><input id="vxP" list="vxPL" value="'+esc(o.prod||'Td')+'"><datalist id="vxPL"><option value="Td"><option value="Tdap"><option value="TT"></datalist></label>'+
+        '<label class="fld" style="grid-column:1/-1"><span>المصدر</span><select id="vxS">'+opt(SRC,o.src||'clinic')+'</select></label>'+
+        '<label class="fld" style="grid-column:1/-1"><span class="muted small">لو التاريخ مش معروف بالظبط، اكتب السنة بس (هتتسجل «حوالي»)</span><input id="vxY" placeholder="مثال: 2019" inputmode="numeric"></label></div>',
+      footer:'<button class="btn pri" data-act="m-ok">حفظ</button><button class="btn" data-act="mclose">إلغاء</button>',
+      actions:{'m-ok':function(){ var yy=String(($('#vxY')||{}).value||'').trim(), approx=!!(yy&&/^\d{4}$/.test(yy)), dt=approx?yy:$('#vxT').value;
+        if(!dt){ mErr('اكتب التاريخ أو السنة'); return; }
+        var rec={id:'X'+Date.now().toString(36),v:'tt',d:'b',date:dt,prod:String($('#vxP').value||'').trim(),src:$('#vxS').value,by:(S.duty&&S.duty.name)||(S.data.user&&S.data.user.name)||'',at:new Date().toISOString().slice(0,16).replace('T',' ')};
+        if(approx) rec.approx=1; if(o.visit) rec.visit=o.visit;
+        save(pid,all(p).concat([rec])).then(function(){ closeModal(); toast('اتسجلت ✅'); if(o.done) o.done(); else render(); }).catch(function(e){ mErr(errMsg(e)); }); }}});
+  }
+  window.vaxDose=doseDlg;
+  function delDose(pid,xid){ var p=D.pById[pid]; if(!p) return; confirmBox('مسح الجرعة','تمسح الجرعة دي من السجل؟','مسح',true).then(function(ok){ if(!ok) return; save(pid,all(p).filter(function(x){ return x.id!==xid; })).then(function(){ toast('اتمسحت'); render(); }); }); }
+  /* ---- 1) card in the worker file ---- */
+  function card(p){ var s=stat(p), ds=L(p).slice().sort(function(a,b){ return String(a.date)<String(b.date)?1:-1; });
+    var h='<div class="card vx-card" style="margin-top:14px"><div class="hd"><h3>💉 تيتانوس</h3><span class="sp"></span>'+pill(s)+'<button class="btn pri sm no-print" data-act="vx-add" data-pid="'+esc(p.id)+'">＋ تسجيل جرعة</button></div><div class="bd">';
+    h+='<div class="vx-two"><div><span class="muted small">لو جه بجرح نضيف</span><b>'+esc(s.clean)+'</b></div><div><span class="muted small">لو جه بجرح ملوث / عميق</span><b>'+esc(s.dirty)+'</b></div></div>';
+    if(ds.length) h+='<table class="t vx-t"><tr><th>التاريخ</th><th>النوع</th><th>المصدر</th><th>سجّلها</th><th></th></tr>'+ds.map(function(x){
+      return '<tr><td class="ltr">'+esc(show(x))+'</td><td class="ltr">'+esc(x.prod||'')+'</td><td><span class="vx-src '+(x.src==='clinic'?'cl':'')+'">'+esc(SRC[x.src]||x.src||'')+'</span></td><td class="small muted">'+esc(x.by||'')+'</td><td class="no-print"><button class="btn sm ghost" data-act="vx-del" data-pid="'+esc(p.id)+'" data-x="'+esc(x.id)+'" title="مسح">✕</button></td></tr>'; }).join('')+'</table>';
+    else h+='<div class="muted small" style="margin-top:8px">مفيش جرعات متسجلة. التطعيمات الإجبارية وهو صغير معتبرة متكملة.</div>';
+    return h+'</div></div>'; }
+  ACTIONS['vx-add']=function(el){ doseDlg(el.dataset.pid,{}); };
+  ACTIONS['vx-del']=function(el){ delDose(el.dataset.pid,el.dataset.x); };
+  var pp=PAGES.patient; PAGES.patient=function(){ var h=pp.apply(this,arguments);
+    try{ var id=S.ui.patient&&S.ui.patient.id, p=D.pById[id], i=h.indexOf('<div class="grid g5"'); if(p&&i>=0) h=h.slice(0,i)+card(p)+h.slice(i); }catch(e){}
+    return h; };
+  /* ---- 2) question in the case form when a wound is entered ---- */
+  var FS={};
+  function isWound(){ var v=S.form&&S.form.visit; if(!v) return false; var sys=String(v.system||''), dx=String(v.diagnosis||'')+' '+String(v.complaint||'');
+    return /^(Trauma|Surgical|Burns?)$/i.test(sys)||WOUND.test(dx)||WICD.test(String(v.icd||'').trim()); }
+  function alertBox(){ var el=$('#vxAlert'); if(!el) return; var v=S.form&&S.form.visit, p=v&&D.pById[v.patientId];
+    if(!p||!isWound()){ el.innerHTML=''; return; }
+    var key=v.patientId+'|'+(v.id||'new'), st=FS[key]=FS[key]||{dirty:null,bk:null,np:false};
+    var x=last(p), y=x?yrs(now0(),Dt(x.date)):null; if(!st.bk&&x) st.bk=bucketOf(y);
+    var given=all(p).filter(function(r){ return r.v==='tt'&&r.visit===key; })[0];
+    if(given){ el.innerHTML='<div class="vx-al ok"><div class="vx-alh">✅ جرعة تيتانوس اتسجلت مع الحالة دي ('+esc(show(given))+')</div></div>'; return; }
+    var a=(st.bk&&st.dirty!==null)?advise(st.bk,st.dirty,st.np):null, need=a&&(a.need||a.tig);
+    var seg=function(attr,map,cur){ return '<div class="vx-seg">'+Object.keys(map).map(function(k){ return '<button type="button" class="'+(cur===k?'on':'')+'" '+attr+'="'+k+'">'+esc(map[k])+'</button>'; }).join('')+'</div>'; };
+    var h='<div class="vx-al '+(a&&!need?'ok':'')+'"><div class="vx-alh">'+(a?(need?'⚠ تيتانوس — ياخد جرعة Td':'✓ تيتانوس — مش محتاج'):'🩹 تيتانوس — جاوب السؤالين')+'</div>'+
+      (x?'<div class="small">متسجل في السيستم: آخر جرعة <b class="ltr">'+esc(show(x))+'</b> ('+esc(SRC[x.src]||'')+')</div>':'')+
+      '<div class="vx-q">آخر حقنة تيتانوس خدها إمتى؟</div>'+seg('data-vxb',B,st.bk)+
+      '<div class="vx-q">نوع الجرح؟</div>'+seg('data-vxw',{c:'نضيف وبسيط',d:'ملوث / عميق / حرق / عضة / مسمار'},st.dirty===null?null:(st.dirty?'d':'c'))+
+      '<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="vxNp"'+(st.np?' checked':'')+'> العامل ما خدش تطعيماته وهو صغير / مش معروف إنه اتطعم / عنده ضعف مناعة شديد</label>'+
+      (a?'<div class="small" style="margin-top:8px">'+esc(a.why)+' · '+esc(a.rule)+'</div>':'')+
+      (a&&a.tig?'<div class="vx-tig">⚠ جرح ملوث وعامل مش متطعم وهو صغير: فكّر في مصل TIG مع الجرعة.</div>':'')+
+      (need?'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-vxgive="1">💉 إدّيت الجرعة دلوقتي</button><button type="button" class="btn sm" data-vxno="out">هياخدها بره</button><button type="button" class="btn sm" data-vxno="ref">العامل رفض</button></div>':'')+
+      (a&&!need&&!x&&(st.bk==='lt5'||st.bk==='m510')?'<div style="margin-top:8px"><button type="button" class="btn sm" data-vxsaid="1">📝 سجّل كلامه في الملف (حوالي '+(st.bk==='lt5'?yearAgo(3):yearAgo(7))+')</button></div>':'')+
+      (st.note?'<div class="small muted" style="margin-top:6px">'+esc(st.note)+'</div>':'')+'<div class="small muted" style="margin-top:6px">اقتراح حسب القاعدة — القرار للدكتور.</div></div>';
+    el.innerHTML=h;
+    $$('#vxAlert [data-vxb]').forEach(function(b){ b.onclick=function(){ st.bk=b.getAttribute('data-vxb'); alertBox(); }; });
+    $$('#vxAlert [data-vxw]').forEach(function(b){ b.onclick=function(){ st.dirty=b.getAttribute('data-vxw')==='d'; alertBox(); }; });
+    var np=$('#vxNp'); if(np) np.onchange=function(){ st.np=np.checked; alertBox(); };
+    var g=$('#vxAlert [data-vxgive]'); if(g) g.onclick=function(){ doseDlg(p.id,{src:'clinic',prod:'Td',visit:key,done:function(){ alertBox(); toast('افتكر تضيف الحقنة في الأدوية المصروفة عشان تتخصم من المخزون'); }}); };
+    var sd=$('#vxAlert [data-vxsaid]'); if(sd) sd.onclick=function(){ var rec={id:'X'+Date.now().toString(36),v:'tt',d:'b',date:st.bk==='lt5'?yearAgo(3):yearAgo(7),approx:1,prod:'',src:'said',by:(S.duty&&S.duty.name)||'',at:new Date().toISOString().slice(0,16).replace('T',' ')};
+      save(p.id,all(p).concat([rec])).then(function(){ toast('اتسجل في الملف'); alertBox(); }).catch(function(e){ toast(errMsg(e),true); }); };
+    $$('#vxAlert [data-vxno]').forEach(function(b){ b.onclick=function(){ var out=b.getAttribute('data-vxno')==='out'; st.note=out?'اتكتب في الملاحظات: هياخد الجرعة بره':'اتكتب في الملاحظات: العامل رفض الجرعة'; v.notes=(v.notes?String(v.notes)+' · ':'')+(out?'Tetanus: to be given outside':'Tetanus: refused by worker'); var ta=$('[data-f="notes"]'); if(ta) ta.value=v.notes; S.form.dirty=true; alertBox(); }; });
+  }
+  var av=AFTER.visit; AFTER.visit=function(){ if(av) av.apply(this,arguments);
+    try{ var dxf=$('[data-f="diagnosis"]'); if(dxf&&!$('#vxAlert')){ var c=document.createElement('div'); c.id='vxAlert'; c.className='no-print'; var cd=dxf.closest('.card')||dxf.parentElement; cd.parentElement.insertBefore(c,cd.nextSibling); }
+      alertBox(); }catch(e){ try{ console.error('vax alert',e); }catch(x){} } };
+  document.addEventListener('input',function(e){ var f=e.target&&e.target.dataset&&e.target.dataset.f; if(f==='diagnosis'||f==='system'||f==='complaint'){ clearTimeout(alertBox._t); alertBox._t=setTimeout(alertBox,250); } });
+  document.addEventListener('change',function(e){ var f=e.target&&e.target.dataset&&e.target.dataset.f; if(f==='diagnosis'||f==='system') setTimeout(alertBox,50); });
+  /* ---- 3) list page ---- */
+  var U={tab:'rec',q:''};
+  function page(){ var pts=(S.data.patients||[]).filter(function(p){ return p.status!=='Merged'&&p.status!=='Left'; }), R=pts.map(function(p){ return {p:p,s:stat(p)}; });
+    var c={ok:0,mid:0,due:0,unk:0}; R.forEach(function(r){ c[r.s.k]++; });
+    var want=function(r){ return U.tab==='all'||(U.tab==='rec'?r.s.k!=='unk':U.tab===r.s.k||(U.tab==='due'&&r.s.k==='due')); };
+    var q=low(U.q||''), L2=R.filter(want).filter(function(r){ return !q||low([r.p.name,r.p.empId,r.p.id].join(' ')).indexOf(q)>=0; });
+    var ord={due:0,mid:1,ok:2,unk:3}; L2.sort(function(a,b){ return (ord[a.s.k]-ord[b.s.k])||((a.s.y||0)<(b.s.y||0)?1:-1); });
+    var h='<div class="grid g4">'+kpi('محمي (آخر جرعة أقل من 5 سنين)',c.ok,'','good')+kpi('من 5 لـ 10 سنين',c.mid,'الجرح الملوث بس محتاج جرعة','warn')+kpi('محتاج منشطة',c.due,'أكتر من 10 سنين','warn')+kpi('مش متسجل',c.unk,'أي جرح: ياخد جرعة')+'</div>';
+    h+='<div class="card" style="margin-top:14px"><div class="hd"><h3>💉 متابعة التيتانوس</h3><span class="sp"></span><input id="vxQ" placeholder="بحث بالاسم أو الرقم" value="'+esc(U.q)+'" style="max-width:220px"></div><div class="bd"><div class="tabs">'+
+      [['rec','المتسجلين'],['due','محتاج منشطة'],['mid','من 5 لـ 10 سنين'],['ok','محمي'],['unk','مش متسجل'],['all','الكل']].map(function(t){ return '<button class="tab'+(U.tab===t[0]?' on':'')+'" data-vxtab="'+t[0]+'">'+esc(t[1])+'</button>'; }).join('')+'</div>';
+    if(!L2.length) h+='<div class="empty">مفيش حد هنا</div>';
+    else h+='<div class="tbl-wrap"><table class="t"><tr><th>الاسم</th><th>رقم وظيفي</th><th>الحالة</th><th>جرح نضيف</th><th>جرح ملوث</th><th></th></tr>'+L2.slice(0,300).map(function(r){
+      return '<tr><td><a href="#" data-act="vx-open" data-pid="'+esc(r.p.id)+'">'+esc(r.p.name)+'</a></td><td class="ltr">'+esc(r.p.empId||'')+'</td><td>'+pill(r.s)+'</td><td>'+esc(r.s.clean)+'</td><td>'+esc(r.s.dirty)+'</td><td><button class="btn sm" data-act="vx-add" data-pid="'+esc(r.p.id)+'">💉 سجّل</button></td></tr>'; }).join('')+'</table>'+(L2.length>300?'<div class="small muted">أول 300 — استخدم البحث</div>':'')+'</div>';
+    return h+'<div class="small muted" style="margin-top:8px">التطعيمات الإجبارية وهو صغير معتبرة متكملة. اقتراح حسب القاعدة — القرار للدكتور.</div></div></div>'; }
+  ACTIONS['vx-open']=function(el){ openPatient(el.dataset.pid); };
+  try{
+    NAV.push(['vax','💉','التيتانوس']);
+    if(window.NAV_ICONS) NAV_ICONS.vax='<path d="M18 2l4 4M15 5l4 4M17 3l-9.5 9.5M5 15l-3 7 7-3 9.5-9.5M8.5 12.5l3 3M6 15l3 3"/>';
+    NAV_GROUPS.forEach(function(g){ if(g[1].indexOf('drug')>=0&&g[1].indexOf('vax')<0) g[1].push('vax'); });
+    try{ if(window.PERM_PAGES) for(var r in PERM_PAGES) if(PERM_PAGES[r]&&typeof PERM_PAGES[r]==='object') PERM_PAGES[r].vax=1; }catch(e){}
+    PAGES.vax=page;
+    AFTER.vax=function(){ $$('[data-vxtab]').forEach(function(b){ b.onclick=function(){ U.tab=b.getAttribute('data-vxtab'); render(); }; });
+      var q=$('#vxQ'), tm=null; if(q) q.oninput=function(){ clearTimeout(tm); tm=setTimeout(function(){ U.q=q.value||''; render(); var z=$('#vxQ'); if(z){ z.focus(); z.setSelectionRange(z.value.length,z.value.length); } },250); }; };
+  }catch(e){ try{ console.error('vax page',e); }catch(x){} }
+  var css=document.createElement('style'); css.textContent='.vx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.vx-two>div{border:1px solid var(--line,#e3e8ee);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}.vx-two b{font-size:15px}'+
+    '.vx-t{margin-top:10px}.vx-t td,.vx-t th{font-size:13px;padding:5px 6px}.vx-src{font-size:11.5px;border-radius:6px;padding:1px 7px;background:#eef1f4;color:#475467}.vx-src.cl{background:#e6f4f2;color:#0f766e}'+
+    '#vxAlert{margin-top:12px}.vx-al{border:1.5px solid #f3c98b;background:#fff4e0;border-radius:12px;padding:12px 14px}.vx-al.ok{border-color:#a6dcb8;background:#e7f6ec}.vx-alh{font-weight:700;font-size:15.5px;color:#b25e09;margin-bottom:4px}.vx-al.ok .vx-alh{color:#067647}'+
+    '.vx-q{font-weight:600;font-size:13.5px;margin-top:8px}.vx-seg{display:flex;flex-wrap:wrap;border:1px solid #e2b878;border-radius:9px;overflow:hidden;margin-top:4px;width:max-content;max-width:100%}.vx-seg button{border:0;border-inline-end:1px solid #f0d5ab;background:#fff;color:#8a4a06;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.vx-seg button:last-child{border:0}.vx-seg button.on{background:#b25e09;color:#fff}'+
+    '.vx-tig{margin-top:8px;font-weight:700;color:#b42318;font-size:13.5px}@media(max-width:700px){.vx-two{grid-template-columns:1fr}}';
+  document.head.appendChild(css);
+})();
+
+</script>
 </body>
 </html>
