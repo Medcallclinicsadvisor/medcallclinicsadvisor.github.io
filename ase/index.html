@@ -22901,7 +22901,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   function page(v){
     var p=pOf(v), np=noteParts(v), rel=sysOf(v), serious=tx(v.hospitalReferral)==='Yes'||tx(v.ambulance)==='Yes';
     var dx=dxEn(v.diagnosis), NR='—';
-    var ex=function(k){ if(k&&k===rel) return ['',h(dx||NR)]; if(k==='gen'&&np.exam) return ['',h(arEn(np.exam))]; return serious?['',NR]:['def','Normal']; };
+    var ex=function(k){ if(k&&k===rel&&dx) return ['',h(dx)]; if(k==='gen'&&np.exam) return ['',h(arEn(np.exam))]; return ['def','Normal']; };
     var exF=function(label,k){ var e=ex(k); return F(label,e[1],e[0]); };
     var chronic=tx(p.chronic), reg=tx(p.regMeds);
     var past=(chronic||'No chronic diseases')+' · '+(reg?'Regular medications: '+reg:'No regular medications');
