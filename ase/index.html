@@ -22759,6 +22759,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
 .erf-low .erf-f{margin-top:.55mm}.erf-low .erf-f>b{font-size:10.2pt}.erf-low .erf-f>i{min-height:4.4mm;font-size:10.6pt}
 .erf-low .erf-f>i.sig{font-family:ErfSig,cursive;font-size:20pt;font-weight:400;line-height:.62;color:#13307a;padding:0 1mm 0 1mm;white-space:nowrap;flex:none;min-height:0;display:inline-block;transform:rotate(-5deg) translateY(-.8mm);letter-spacing:.2pt}
 .erf-ft{position:absolute;left:0;bottom:7.6mm;width:210mm;display:block}
+.erf-pl{width:100%;border-collapse:collapse;margin:1mm 0 .6mm;table-layout:fixed;font-size:10pt}.erf-pl th{background:#e6f6f8;color:#0b5d6b;font-weight:700;text-align:left;padding:.6mm 2mm;border:.3mm solid #9fd8df;font-size:9.4pt}.erf-pl td{vertical-align:top;padding:.8mm 2mm;border:.3mm solid #9fd8df;color:#0a3fb3;font-weight:600;line-height:1.3}.erf-pl td:last-child{color:#7a1f8a}.erf-pl .nil{color:#111827;font-weight:600}
 .erf-rx{margin-top:6mm;font-size:12pt;color:#0a3fb3;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
 #erfOv{position:fixed;inset:0;z-index:95;background:rgba(16,24,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:3vh 2vw;overflow:auto}
 .erf-dlg{background:var(--panel,#fff);color:var(--ink,#101828);border-radius:14px;width:min(960px,100%);max-height:94vh;display:flex;flex-direction:column;box-shadow:0 16px 40px rgba(16,24,40,.3)}
@@ -22865,7 +22866,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     M=M.concat(CMPX); var V=[]; M.forEach(function(m){ if(!/^(ال|و)/.test(m[0])&&m[0].indexOf(' ')<0){ V.push(['وال'+m[0],'and the '+m[1]]); V.push(['بال'+m[0],'on the '+m[1]]); V.push(['ال'+m[0],'the '+m[1]]); V.push(['و'+m[0],'and '+m[1]]); } });
     M=M.concat(V).sort(function(a,b){ return b[0].length-a[0].length; }); arDict.M=M; return M; }
   var ARX=/[\u0600-\u06FF]/;
-  function arEn(q){ q=tx(q); if(!q||!ARX.test(q)) return q; var M=arDict(), T=[];
+  function arEn(q0){ var r=arEn1(q0); var left=(r.match(/[\u0600-\u06FF]+/g)||[]).length; return left>2?tx(q0):r; }
+  function arEn1(q){ q=tx(q); if(!q||!ARX.test(q)) return q; var M=arDict(), T=[];
     M.forEach(function(m){ if(m[0]&&q.indexOf(m[0])>=0){ q=q.split(m[0]).join(' \u0001'+T.length+'\u0001 '); T.push(m[1]); } });
     q=q.replace(/(^|\s)و(?=\s)/g,' and ').replace(/(^|\s)(بال|في|من|منذ)(?=\s|$)/g,' ').replace(/\u0001(\d+)\u0001/g,function(x,k){ return T[+k]; }).replace(/\s+([،,.])/g,'$1').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/،/g,',').replace(/\s+/g,' ').trim();
     return q; }
@@ -22906,7 +22908,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var bp=num(v.bpSys)?(num(v.bpSys)+' / '+num(v.bpDia)):'—', spo=num(v.spo2), rbs=num(v.rbs);
     var orig=dxEn(np.original); if(orig&&orig===orig.toUpperCase()) orig=title(orig); var cmp=cmpEn(v.complaint)||orig||dx||NR, hpi=arEn(np.hpi)||(cmp&&cmp!==NR?'Patient presented with '+cmp.toLowerCase()+'.':NR);
     var rrv=num(v.rr)||np.rr||NR, pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
-    var plan=[arEn(np.action),arEn(medsEn(v.meds)),arEn(np.meds),arEn(np.free.join(' · '))]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
+    var given=[arEn(medsEn(v.meds)),arEn(np.meds)].filter(Boolean).join(' · ').split(/\s*,\s*(?![^()]*\))|\s+·\s+/).filter(Boolean), rxL=extRx(v)?extRx(v).split('\n'):[];
+    var plan=[arEn(np.action),arEn(np.free.join(' · '))];
     var ws=en(v.workStatus); if(ws) plan.push(ws+(tx(v.sickDays)?' ('+tx(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+')':''));
     if(np.referral&&tx(v.hospitalReferral)!=='Yes') plan.push('Hospital referral');
     if(tx(v.ambulance)==='Yes') plan.push('Ambulance transfer'+(tx(v.ambulanceHospital)?' to '+tx(v.ambulanceHospital):''));
@@ -22928,7 +22931,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
         '<tr>'+td(h(v.timeIn))+td(4)+td(5)+td(6)+td(15)+td('Reactive')+td('Reactive')+td('Normal')+td('Normal')+td('Normal')+td('Normal')+'</tr><tr>'+new Array(12).join('<td></td>')+'</tr></table></div>'+
       '<div class="erf-low"><div class="erf-row">'+F('Laboratory:','N/A')+F('RBS:',h(rbs?rbs+' mg/dl':'N/A'))+'</div>'+F('X-ray:','N/A')+F('Others:','N/A')+F('Provisional Diagnosis:',h(dx||NR))+
         F('Consulting other Specialties:',h(tx(v.hospitalReferral)==='Yes'?(tx(v.hospital)||'Hospital referral'):'None'))+F('Final Diagnosis:',h(dx||NR))+F('ICD10:',h(icdOf(v)||NR))+
-        F('Prescription / Plan of care:',h(plan.filter(Boolean).join('  ·  ')||NR))+
+        '<div class="erf-f"><b>Prescription / Plan of care:</b><i>'+h(plan.filter(Boolean).join('  ·  ')||(given.length||rxL.length?'':NR))+'</i></div>'+((given.length||rxL.length)?'<table class="erf-pl"><tr><th>Given in clinic</th><th>External Rx</th></tr><tr><td>'+(given.length?given.map(function(x){ return '<div>• '+h(x)+'</div>'; }).join(''):'<div class="nil">None</div>')+'</td><td>'+(rxL.length?rxL.map(function(x){ return '<div>℞ '+h(x)+'</div>'; }).join(''):'<div class="nil">None</div>')+'</td></tr></table>':'')+
         '<div class="erf-row" style="gap:2mm;justify-content:space-between"><div class="erf-f" style="flex:none"><b>ER Physician Name:</b><i class="one">'+h(doc?'Dr. '+doc:'')+'</i></div>'+
         '<div class="erf-f" style="flex:'+(doc?'none':'1')+'"><b>Signature:</b><i class="sig">'+h(doc)+'</i></div><div class="erf-f" style="flex:none"><b>Date:</b><i class="one">'+h(dmy(v.date))+'</i></div><div class="erf-f" style="flex:none"><b>Time:</b><i class="one">'+h(v.timeOut||v.timeIn||NR)+'</i></div></div></div>'+
       '</div><img class="erf-ft" src="'+IMG.footer+'" alt=""></div>';
@@ -22954,8 +22957,9 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
         .then(function(){ try{ fitPages(d); }catch(e){} setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} setTimeout(function(){ if(fr.parentNode) fr.parentNode.removeChild(fr); },60000); },250); }); };
     var once=false, go1=function(){ if(once) return; once=true; go(); }; if(d.readyState==='complete') go1(); else { fr.onload=go1; setTimeout(go1,2500); } }
   function fitPages(root){ [].slice.call((root||document).querySelectorAll('.erf-page')).forEach(function(pg){ var w=pg.querySelector('.erf-wrap'), ft=pg.querySelector('.erf-ft'); if(!w||!ft) return;
-      w.style.transform=''; w.style.width=''; w._k=1; var lim=ft.offsetTop-6;
-      for(var i=0;i<5;i++){ var top=w.offsetTop, hgt=w.scrollHeight, cur=w._k; if(top+hgt*cur<=lim) break; var k=Math.max(0.6,Math.min(1,(lim-top)/hgt)); if(Math.abs(k-cur)<0.004) k=Math.max(0.6,cur-0.02); w._k=k; w.style.transformOrigin='top left'; w.style.transform='scale('+k+')'; w.style.width=(100/k)+'%'; } }); }
+      w.style.transform=''; w.style.width=''; w.style.height=''; if(w.classList.contains('erf-fill')){ [].slice.call(w.querySelectorAll('[data-sp]')).forEach(function(x){ x.style.marginTop=''; x.removeAttribute('data-sp'); }); w.classList.remove('erf-fill'); } w._k=1; var lim=ft.offsetTop-6;
+      for(var i=0;i<5;i++){ var top=w.offsetTop, hgt=w.scrollHeight, cur=w._k; if(top+hgt*cur<=lim) break; var k=Math.max(0.6,Math.min(1,(lim-top)/hgt)); if(Math.abs(k-cur)<0.004) k=Math.max(0.6,cur-0.02); w._k=k; w.style.transformOrigin='top left'; w.style.transform='scale('+k+')'; w.style.width=(100/k)+'%'; }
+      /* spread the sections down to the footer, like the paper form */ var room=(lim-w.offsetTop)/(w._k||1), extra=room-w.scrollHeight-4; if(extra>4){ var R=[]; [].slice.call(w.children).forEach(function(c){ if(c.classList.contains('erf-ind')||c.classList.contains('erf-low')) [].slice.call(c.children).forEach(function(x){ R.push(x); }); else R.push(c); }); R=R.slice(1); var g=Math.min(extra/R.length,22); R.forEach(function(x){ x.style.marginTop=(parseFloat(getComputedStyle(x).marginTop)||0)+g+'px'; x.setAttribute('data-sp','1'); }); w.classList.add('erf-fill'); } }); }
   window.erfFit=fitPages;
   window.erfPrint=function(ids){ ids=[].concat(ids||[]); doPrint(visits().filter(function(v){ return ids.indexOf(v.id)>=0; })); };
   function closeOv(){ var o=document.getElementById('erfOv'); if(o&&o.parentNode) o.parentNode.removeChild(o); }
