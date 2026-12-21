@@ -22844,7 +22844,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
       if(k==='action') o.action=val; else if(k==='doctor'||k==='physician') o.doctor=val; else if(k==='hpi') o.hpi=val; else if(k==='exam') o.exam=val;
       else if(k==='rr'){ var r=val.match(/\d+/); if(r) o.rr=r[0]; } else if(k==='pain') o.pain=val; else if(k.indexOf('medicines given')===0) o.meds=val;
       else if(k==='original') o.original=val; else if(k==='final diagnosis on sheet') o.fdx=val;
-      else if(k==='nurse'||k==='company'||k==='old archive'||k==='src') return; else o.free.push(seg); });
+      else if(k==='old archive'){ if(/referral/i.test(val)) o.referral=1; return; }
+      else if(k==='nurse'||k==='company'||k==='organisation'||k==='organization'||k==='job'||k==='position'||k==='src') return; else o.free.push(seg); });
     return o; }
 
   /* complaint in the patient's words, in English: the chips chosen on the case form (CMP_T / CMP_DUR) + common hand-typed phrases */
@@ -22854,7 +22855,9 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     ['قياس علامات حيوية','Vital signs measured'],['قياس العلامات الحيوية','Vital signs measured'],['علامات حيوية','Vital signs'],['قياس ضغط','BP measured'],['قياس سكر','Blood sugar measured'],['فولتارين جل دهان','Voltaren gel applied'],['فولتارين جل','Voltaren gel'],['دهان','applied'],
     ['تنظيف وتطهير جرح','Wound cleaned and disinfected'],['تنظيف وتطهير الجرح','Wound cleaned and disinfected'],['تنظيف جرح','Wound cleaned'],['تطهير','Disinfection'],['علاج موضعي','Local treatment'],['جاية من النقطة الطبية','Came from the medical point'],['جاي من النقطة الطبية','Came from the medical point'],['نقطة طبية','Medical point'],['النقطة الطبية','the medical point'],
     ['جيرامايسين','Garamycin'],['كمدات','Compresses'],['رباط ضاغط','Compression bandage'],['رباط','Bandage'],['مستشفي','Hospital'],['مستشفى','Hospital'],['تحويل','Referral'],['راحة','Rest'],['حقنة','Injection'],['محلول','IV fluids'],['جلسة بخار','Nebulizer session'],['بخار','Nebulizer'],['غرز','Sutures'],['خياطة','Suturing'],['رسم قلب','ECG'],
-    ['زيوركال','Zurcal'],['فارمابور','Pharmapore'],['توبراديكس','Tobradex'],['فولتارين','Voltaren'],['ميدالجسك','Medalgesic'],['مجم','mg'],['جم','g'],['أقراص','tablets'],['اقراص','tablets'],['قرص','tablet'],['فيال','vial'],['أمبول','ampoule'],['كريم','cream'],['مرهم','ointment'],['جل','gel'],['نقط','drops'],['سبراي','spray'],['شراب','syrup'],['دريسنج','dressing'],['درسنج','dressing'],['مقاس','size'],['لاصق','plaster'],['ممتص','absorbent'],
+    ['زيوركال','Zurcal'],['فيوسيدين','Fucidin'],['بيفتراسين','Bivatracin'],['بيفاتراسين','Bivatracin'],['بارامول','Paramol'],['اتروفنت','Atrovent'],['أتروفنت','Atrovent'],['بلمكورت','Pulmicort'],['بالميكورت','Pulmicort'],['كوراسور','Corasore'],
+    ['امبول','ampoule'],['لمدة','for'],['ثم','then'],['ايام','days'],['أيام','days'],['يومان','2 days'],['يومين','2 days'],['فقط','only'],['كمادات دافئة','Warm compresses'],['كمادات ثلج','Ice packs'],['ثلج','ice'],['دافئة','warm'],['اول يوم','first day'],['أول يوم','first day'],['رفع الساق','Leg elevation'],['الساق','leg'],['الرقبة','neck'],['اليسرى','left'],['اليسري','left'],['اليمنى','right'],['اليمني','right'],
+    ['كوب ماء','a glass of water'],['استخدام','use'],['مركز اسنان خارجي','external dental center'],['مركز أسنان خارجي','external dental center'],['لرفضه','as the patient refused'],['الضبعة','El Dabaa'],['او','or'],['أو','or'],['مريض','patient'],['المريض','the patient'],['عمل','work'],['فارمابور','Pharmapore'],['توبراديكس','Tobradex'],['فولتارين','Voltaren'],['ميدالجسك','Medalgesic'],['مجم','mg'],['جم','g'],['أقراص','tablets'],['اقراص','tablets'],['قرص','tablet'],['فيال','vial'],['أمبول','ampoule'],['كريم','cream'],['مرهم','ointment'],['جل','gel'],['نقط','drops'],['سبراي','spray'],['شراب','syrup'],['دريسنج','dressing'],['درسنج','dressing'],['مقاس','size'],['لاصق','plaster'],['ممتص','absorbent'],
     ['التهاب زور','Sore throat'],['حرقان بول','Burning urination'],['ارتفاع ضغط','High blood pressure'],['ضغط','Blood pressure'],['صداع','Headache'],['جرح','Wound'],['متابعة','Follow-up'],['نصف ساعة','half an hour'],['نصف','half'],['علي','on'],['على','on'],['مع','with'],
     ['تعب','Fatigue'],['سعال','Cough'],['حرارة','Fever'],['اسهال','Diarrhea'],['قيء','Vomiting'],['ترجيع','Vomiting'],['وجع','Pain'],['ألم','Pain'],['الم','Pain'],['متابعه','Follow-up']];
   function arDict(){ if(arDict.M) return arDict.M; var M=[];
@@ -22905,6 +22908,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var rrv=num(v.rr)||np.rr||NR, pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
     var plan=[arEn(np.action),arEn(medsEn(v.meds)),arEn(np.meds),arEn(np.free.join(' · '))]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
     var ws=en(v.workStatus); if(ws) plan.push(ws+(tx(v.sickDays)?' ('+tx(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+')':''));
+    if(np.referral&&tx(v.hospitalReferral)!=='Yes') plan.push('Hospital referral');
     if(tx(v.ambulance)==='Yes') plan.push('Ambulance transfer'+(tx(v.ambulanceHospital)?' to '+tx(v.ambulanceHospital):''));
     var doc=doctorOf(v), row=function(a,b,on){ return '<p'+(on?' class="on"':'')+'><span>'+a+'</span><span>'+b+'</span></p>'; }, on=!serious;
     var td=function(x){ return '<td>'+(serious?'':x)+'</td>'; };
