@@ -22828,7 +22828,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var arr=Array.isArray(o)?o:(o&&Array.isArray(o.items)?o.items:(o&&Array.isArray(o.meds)?o.meds:[o])); return arr.map(line).filter(Boolean).join('\n'); }
   var DOC=/doctor|physician|طبيب|دكتور|врач/i;
   function mins(t){ var m=/^(\d{1,2}):(\d{2})/.exec(tx(t)); return m?Number(m[1])*60+Number(m[2]):-1; }
-  function doctorOf(v){ var staff=(S.data&&S.data.staff)||[], docs={}; staff.forEach(function(s){ if(DOC.test(tx(s.job))) docs[s.id]=tx(s.name); });
+  function doctorOf(v){ var r=doctorRoster(v); if(r) return r; var nd=noteParts(v).doctor; if(nd&&/[A-Za-z]/.test(nd)) return title(nd.replace(/^dr\.?\s*/i,'')); return ''; }
+  function doctorRoster(v){ var staff=(S.data&&S.data.staff)||[], docs={}; staff.forEach(function(s){ if(DOC.test(tx(s.job))) docs[s.id]=tx(s.name); });
     var day=iso(v.date), t=mins(v.timeIn), R=((S.data&&S.data.roster)||[]).filter(function(r){ return iso(r.date)===day&&docs[r.staffId]&&!/^L/i.test(tx(r.shift)); }); if(!R.length) return '';
     var fit=R.filter(function(r){ var s=tx(r.shift).toUpperCase(); if(s==='24'||t<0) return true; var dayT=t>=8*60&&t<20*60; return s==='D'?dayT:(s==='N'?!dayT:true); });
     var pick=(fit.length===1?fit:(R.length===1?R:[]))[0]; return pick?docs[pick.staffId]:''; }
@@ -22850,7 +22851,22 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   var CMPX=[['غيار علي الجرح','Wound dressing'],['غيار على الجرح','Wound dressing'],['غيار','Wound dressing'],['ارتجاع في المرىء','Acid reflux'],['ارتجاع في المريء','Acid reflux'],['ارتجاع','Acid reflux'],['حساسيه بالجلد','Skin allergy'],['حساسية بالجلد','Skin allergy'],['التهاب بالخصية اليسري','Left testicular pain'],['التهاب بالخصية اليسرى','Left testicular pain'],
     ['الم اسفل الظهر','Lower back pain'],['ألم أسفل الظهر','Lower back pain'],['الم بالبطن','Abdominal pain'],['ألم بالبطن','Abdominal pain'],['وجع بطن','Abdominal pain'],['ألم بالاذن اليمني','Right ear pain'],['ألم بالأذن اليمنى','Right ear pain'],['الم بالاذن','Ear pain'],['وجع ودن','Ear pain'],
     ['كدمة بالكاحل','Ankle bruise'],['كسر قديم','Old fracture'],['براحة اليد اليمني','of the right palm'],['براحة اليد اليمنى','of the right palm'],['منذ شهر','for a month'],['من اسبوعين','for 2 weeks'],['من أسبوعين','for 2 weeks'],['من اسبوع','for a week'],['من شهر','for a month'],['من نصف ساعة','for half an hour'],['من ساعة','for an hour'],['من ساعتين','for 2 hours'],
+    ['قياس علامات حيوية','Vital signs measured'],['قياس العلامات الحيوية','Vital signs measured'],['علامات حيوية','Vital signs'],['قياس ضغط','BP measured'],['قياس سكر','Blood sugar measured'],['فولتارين جل دهان','Voltaren gel applied'],['فولتارين جل','Voltaren gel'],['دهان','applied'],
+    ['تنظيف وتطهير جرح','Wound cleaned and disinfected'],['تنظيف وتطهير الجرح','Wound cleaned and disinfected'],['تنظيف جرح','Wound cleaned'],['تطهير','Disinfection'],['علاج موضعي','Local treatment'],['جاية من النقطة الطبية','Came from the medical point'],['جاي من النقطة الطبية','Came from the medical point'],['نقطة طبية','Medical point'],['النقطة الطبية','the medical point'],
+    ['جيرامايسين','Garamycin'],['كمدات','Compresses'],['رباط ضاغط','Compression bandage'],['رباط','Bandage'],['مستشفي','Hospital'],['مستشفى','Hospital'],['تحويل','Referral'],['راحة','Rest'],['حقنة','Injection'],['محلول','IV fluids'],['جلسة بخار','Nebulizer session'],['بخار','Nebulizer'],['غرز','Sutures'],['خياطة','Suturing'],['رسم قلب','ECG'],
+    ['زيوركال','Zurcal'],['فارمابور','Pharmapore'],['توبراديكس','Tobradex'],['فولتارين','Voltaren'],['ميدالجسك','Medalgesic'],['مجم','mg'],['جم','g'],['أقراص','tablets'],['اقراص','tablets'],['قرص','tablet'],['فيال','vial'],['أمبول','ampoule'],['كريم','cream'],['مرهم','ointment'],['جل','gel'],['نقط','drops'],['سبراي','spray'],['شراب','syrup'],['دريسنج','dressing'],['درسنج','dressing'],['مقاس','size'],['لاصق','plaster'],['ممتص','absorbent'],
+    ['التهاب زور','Sore throat'],['حرقان بول','Burning urination'],['ارتفاع ضغط','High blood pressure'],['ضغط','Blood pressure'],['صداع','Headache'],['جرح','Wound'],['متابعة','Follow-up'],['نصف ساعة','half an hour'],['نصف','half'],['علي','on'],['على','on'],['مع','with'],
     ['تعب','Fatigue'],['سعال','Cough'],['حرارة','Fever'],['اسهال','Diarrhea'],['قيء','Vomiting'],['ترجيع','Vomiting'],['وجع','Pain'],['ألم','Pain'],['الم','Pain'],['متابعه','Follow-up']];
+  function arDict(){ if(arDict.M) return arDict.M; var M=[];
+    try{ if(typeof CMP_T!=='undefined') CMP_T.concat(typeof CMP_DUR!=='undefined'?CMP_DUR:[]).forEach(function(t){ M.push([t[0],t[1]]); if(t[2]) M.push([t[2],t[1]]); }); }catch(e){}
+    M=M.concat(CMPX); var V=[]; M.forEach(function(m){ if(!/^(ال|و)/.test(m[0])&&m[0].indexOf(' ')<0){ V.push(['وال'+m[0],'and the '+m[1]]); V.push(['بال'+m[0],'on the '+m[1]]); V.push(['ال'+m[0],'the '+m[1]]); V.push(['و'+m[0],'and '+m[1]]); } });
+    M=M.concat(V).sort(function(a,b){ return b[0].length-a[0].length; }); arDict.M=M; return M; }
+  var ARX=/[\u0600-\u06FF]/;
+  function arEn(q){ q=tx(q); if(!q||!ARX.test(q)) return q; var M=arDict(), T=[];
+    M.forEach(function(m){ if(m[0]&&q.indexOf(m[0])>=0){ q=q.split(m[0]).join(' \u0001'+T.length+'\u0001 '); T.push(m[1]); } });
+    q=q.replace(/(^|\s)و(?=\s)/g,' and ').replace(/(^|\s)(بال|في|من|منذ)(?=\s|$)/g,' ').replace(/\u0001(\d+)\u0001/g,function(x,k){ return T[+k]; }).replace(/\s+([،,.])/g,'$1').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/،/g,',').replace(/\s+/g,' ').trim();
+    return q; }
+  function dxEn(d){ d=tx(d); if(!ARX.test(d)) return d; var m=/^\s*نقطة طبية\s*:\s*(.*)$/.exec(d); return m?'Medical point: '+(cmpEn(m[1])||arEn(m[1])):(cmpEn(d)||arEn(d)); }
   function cmpEn(raw){ raw=tx(raw); if(!raw) return ''; var M=[];
     try{ (window.CMP_T||[]).concat(window.CMP_DUR||[]).forEach(function(t){ if(t&&t[1]){ M.push([t[0],t[1]]); if(t[2]) M.push([t[2],t[1]]); } }); }catch(e){}
     try{ if(typeof CMP_T!=='undefined') CMP_T.concat(typeof CMP_DUR!=='undefined'?CMP_DUR:[]).forEach(function(t){ M.push([t[0],t[1]]); if(t[2]) M.push([t[2],t[1]]); }); }catch(e){}
@@ -22863,25 +22879,31 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
       if(!q) return; var dur=/^(since|for)\b/i.test(q);
       if(dur&&out.length) out[out.length-1]+=' '+q; else out.push(q.charAt(0).toUpperCase()+q.slice(1)); });
     return out.join(', '); }
-  function icdOf(v){ var c=tx(v.icd); if(c) return c; var d=tx(v.diagnosis).toLowerCase(), R=(S.data&&S.data.ref)||[]; for(var i=0;i<R.length;i++) if(tx(R[i].diagnosis).toLowerCase()===d&&tx(R[i].icd)) return tx(R[i].icd); return ''; }
+  var ICDX=[[/pharyngit|sore throat|tonsill/i,'J02.9'],[/gerd|heartburn|reflux/i,'K21.9'],[/diarrh/i,'A09'],[/dental|tooth/i,'K08.8'],[/vomit|nausea/i,'R11'],[/myositis|muscle pain|myalg|body ?ache/i,'M79.1'],[/skin rash|urticaria|skin allergy/i,'L50.9'],[/abscess|skin infection|cellulitis/i,'L02.9'],[/ear (complaint|pain)|otalgia/i,'H92.0'],
+    [/diabet|high sugar/i,'E11.9'],[/epigastric/i,'R10.1'],[/running nose|rhinorr|common cold|cold symptoms/i,'J00'],[/urti|upper respiratory/i,'J06.9'],[/lumbar disc|disc prolapse/i,'M51.2'],[/back ?pain|lumbago/i,'M54.5'],[/(leg|foot|finger|limb|hand|toe) pain|pain in (foot|leg|hand)|swollen.*toe/i,'M79.6'],[/tinea|taenia pedis/i,'B35.3'],[/hoarseness/i,'R49.0'],[/swallow|dysphag/i,'R13'],
+    [/headache|صداع/i,'R51'],[/wound|laceration|cut|جرح/i,'T14.1'],[/hypertension|high blood pressure|ارتفاع ضغط|ضغط/i,'I10'],[/burning urination|dysuria|حرقان بول/i,'R30.0'],[/follow.?up|متابعة/i,'Z09'],[/fever/i,'R50.9'],[/cough/i,'R05'],[/dizz|vertigo/i,'R42'],[/sprain/i,'T14.3'],[/bruise|contusion/i,'T14.0'],[/burn/i,'T30.0'],[/conjunctiv|red eye/i,'H10.9'],[/abdominal (pain|colic)|colic/i,'R10.4'],[/chest pain/i,'R07.4'],[/fatigue/i,'R53'],[/allerg/i,'T78.4'],[/insect bite|sting/i,'T63.4'],[/neck pain/i,'M54.2'],[/knee pain/i,'M25.56'],[/heat stroke/i,'T67.0']];
+  function icdOf(v){ var c=tx(v.icd); if(c) return c; var d=tx(v.diagnosis), dl=d.toLowerCase(), R=(S.data&&S.data.ref)||[]; if(!d||/^not recorded$/i.test(d)) return '';
+    var parts=[dl].concat(dl.split(/\s*\/\s*/)); for(var j=0;j<parts.length;j++) for(var i=0;i<R.length;i++) if(tx(R[i].diagnosis).toLowerCase()===parts[j]&&tx(R[i].icd)) return tx(R[i].icd);
+    for(var k=0;k<ICDX.length;k++) if(ICDX[k][0].test(d)) return ICDX[k][1]; return ''; }
   function ageOf(v,p){ var a=tx(v.age); if(a) return a; var d=iso(p.dob), c=iso(v.date)||today(); if(!d) return ''; var y=Number(c.slice(0,4))-Number(d.slice(0,4)); if(c.slice(5)<d.slice(5)) y--; return y>=0&&y<120?String(y):''; }
   function painTx(x){ var t=tx(x); if(t==='') return ''; var n=Number(t); if(isNaN(n)) return t; return n===0?'No pain (0/10)':(n+'/10'); }
   function F(label,val,cls){ return '<div class="erf-f"><b>'+label+'</b><i'+(cls?' class="'+cls+'"':'')+'>'+(val||'')+'</i></div>'; }
   function head(v,p){ return '<div class="erf-hd"><img src="'+IMG.logo+'" alt="MEDCALL"><span class="sep"></span><div class="who">'+
       '<div class="erf-f" style="margin-top:0"><b>Patient Name:</b><i>'+h(v.patientName||p.name)+'</i></div>'+
-      '<div class="erf-row">'+F('Date:',h(dmy(v.date)))+F('Arrival Time:',h(v.timeIn))+'</div></div></div><img class="erf-title" src="'+IMG.title+'" alt="">'; }
+      '<div class="erf-row">'+F('Date:',h(dmy(v.date)))+F('Arrival Time:',h(v.timeIn||'—'))+'</div></div></div><img class="erf-title" src="'+IMG.title+'" alt="">'; }
   function strip(v,p){ var c=function(k,x){ return '<div><small>'+k+'</small><span>'+h(x)+'</span></div>'; };
     return '<div class="erf-pt">'+c('Age',ageOf(v,p))+c('Job',p.job)+c('MC No.',p.id||v.patientId)+c('Employee No.',v.empId||p.empId)+c('Nationality',p.citizenship)+'</div>'; }
   function page(v){
     var p=pOf(v), np=noteParts(v), rel=sysOf(v), serious=tx(v.hospitalReferral)==='Yes'||tx(v.ambulance)==='Yes';
-    var ex=function(k){ if(k&&k===rel) return ['',h(v.diagnosis)]; if(k==='gen'&&np.exam) return ['',h(np.exam)]; return serious?['','']:['def','Normal']; };
+    var dx=dxEn(v.diagnosis), NR='—';
+    var ex=function(k){ if(k&&k===rel) return ['',h(dx||NR)]; if(k==='gen'&&np.exam) return ['',h(arEn(np.exam))]; return serious?['',NR]:['def','Normal']; };
     var exF=function(label,k){ var e=ex(k); return F(label,e[1],e[0]); };
     var chronic=tx(p.chronic), reg=tx(p.regMeds);
     var past=(chronic||'No chronic diseases')+' · '+(reg?'Regular medications: '+reg:'No regular medications');
-    var bp=num(v.bpSys)?(num(v.bpSys)+' / '+num(v.bpDia)):'', spo=num(v.spo2), rbs=num(v.rbs);
-    var cmp=cmpEn(v.complaint)||tx(np.original)||tx(v.diagnosis), hpi=np.hpi||np.free.join(' · ')||(cmp?'Patient presented with '+cmp.toLowerCase()+'.':'');
-    var rrv=num(v.rr)||np.rr||'', pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
-    var plan=[np.action,medsEn(v.meds),np.meds]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
+    var bp=num(v.bpSys)?(num(v.bpSys)+' / '+num(v.bpDia)):'—', spo=num(v.spo2), rbs=num(v.rbs);
+    var orig=dxEn(np.original); if(orig&&orig===orig.toUpperCase()) orig=title(orig); var cmp=cmpEn(v.complaint)||orig||dx||NR, hpi=arEn(np.hpi)||(cmp&&cmp!==NR?'Patient presented with '+cmp.toLowerCase()+'.':NR);
+    var rrv=num(v.rr)||np.rr||NR, pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
+    var plan=[arEn(np.action),arEn(medsEn(v.meds)),arEn(np.meds),arEn(np.free.join(' · '))]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
     var ws=en(v.workStatus); if(ws) plan.push(ws+(tx(v.sickDays)?' ('+tx(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+')':''));
     if(tx(v.ambulance)==='Yes') plan.push('Ambulance transfer'+(tx(v.ambulanceHospital)?' to '+tx(v.ambulanceHospital):''));
     var doc=doctorOf(v), row=function(a,b,on){ return '<p'+(on?' class="on"':'')+'><span>'+a+'</span><span>'+b+'</span></p>'; }, on=!serious;
@@ -22889,7 +22911,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     return '<div class="erf-page">'+head(v,p)+'<div class="erf-wrap">'+strip(v,p)+
       F('1- Complaint:',h(cmp))+F('2- History of present illness:',h(hpi))+F('3- Past History:',h(past))+
       '<div class="erf-f"><b>4- Clinical Examination:</b></div><div class="erf-ind"><div class="erf-vit">'+
-        F('Bp',h(bp),'fix')+'<div class="erf-f"><b>Pulse</b><i class="fix">'+h(num(v.pulse))+'</i><b>/min</b></div><div class="erf-f"><b>Temp</b><i class="fix">'+h(num(v.temp))+'</i><b>C°</b></div><div class="erf-f"><b>R.R</b><i class="fix">'+h(rrv)+'</i><b>/min</b></div>'+F('SO<sup>2</sup>',h(spo?spo+'%':''),'fix')+'</div>'+
+        F('Bp',h(bp),'fix')+'<div class="erf-f"><b>Pulse</b><i class="fix">'+h(num(v.pulse)||NR)+'</i><b>/min</b></div><div class="erf-f"><b>Temp</b><i class="fix">'+h(num(v.temp)||NR)+'</i><b>C°</b></div><div class="erf-f"><b>R.R</b><i class="fix">'+h(rrv)+'</i><b>/min</b></div>'+F('SO<sup>2</sup>',h(spo?spo+'%':NR),'fix')+'</div>'+
         F('Allergy:',h(tx(p.allergy)||'No known allergy'))+exF('General Appearance:','gen')+
         '<div class="erf-row">'+exF('Head &amp; Neck:','head')+exF('Chest:','chest')+'</div><div class="erf-row">'+exF('Heart:','heart')+exF('Abdomen:','abd')+'</div>'+
         exF('Musculoskeletal (Muscles &amp; Joints):','msk')+exF('Extremities:','ext')+F('Pain:',h(pnv))+'</div>'+
@@ -22900,15 +22922,15 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
         '<tr><th class="g" rowspan="2" style="font-weight:600">TIME</th><th class="g" colspan="4">GCS</th><th class="g" colspan="2">PUPILS</th><th class="g" colspan="4">LIMB MOVEMENT</th></tr>'+
         '<tr><th class="s">Eyes<br>open</th><th class="s">Best<br>verbal</th><th class="s">Best<br>motor</th><th class="s">Total</th><th class="s">RT</th><th class="s">Left</th><th class="s">RT.<br>arm</th><th class="s">LT.<br>arm</th><th class="s">RT<br>leg</th><th class="s">LT<br>leg</th></tr>'+
         '<tr>'+td(h(v.timeIn))+td(4)+td(5)+td(6)+td(15)+td('Reactive')+td('Reactive')+td('Normal')+td('Normal')+td('Normal')+td('Normal')+'</tr><tr>'+new Array(12).join('<td></td>')+'</tr></table></div>'+
-      '<div class="erf-low"><div class="erf-row">'+F('Laboratory:','N/A')+F('RBS:',h(rbs?rbs+' mg/dl':'N/A'))+'</div>'+F('X-ray:','N/A')+F('Others:','N/A')+F('Provisional Diagnosis:',h(v.diagnosis))+
-        F('Consulting other Specialties:',h(tx(v.hospitalReferral)==='Yes'?(tx(v.hospital)||'Hospital referral'):'None'))+F('Final Diagnosis:',h(v.diagnosis))+F('ICD10:',h(icdOf(v)))+
-        F('Prescription / Plan of care:',h(plan.filter(Boolean).join('  ·  ')))+
+      '<div class="erf-low"><div class="erf-row">'+F('Laboratory:','N/A')+F('RBS:',h(rbs?rbs+' mg/dl':'N/A'))+'</div>'+F('X-ray:','N/A')+F('Others:','N/A')+F('Provisional Diagnosis:',h(dx||NR))+
+        F('Consulting other Specialties:',h(tx(v.hospitalReferral)==='Yes'?(tx(v.hospital)||'Hospital referral'):'None'))+F('Final Diagnosis:',h(dx||NR))+F('ICD10:',h(icdOf(v)||NR))+
+        F('Prescription / Plan of care:',h(plan.filter(Boolean).join('  ·  ')||NR))+
         '<div class="erf-row" style="gap:2mm;justify-content:space-between"><div class="erf-f" style="flex:none"><b>ER Physician Name:</b><i class="one">'+h(doc?'Dr. '+doc:'')+'</i></div>'+
-        '<div class="erf-f" style="flex:'+(doc?'none':'1')+'"><b>Signature:</b><i class="sig">'+h(doc)+'</i></div><div class="erf-f" style="flex:none"><b>Date:</b><i class="one">'+h(dmy(v.date))+'</i></div><div class="erf-f" style="flex:none"><b>Time:</b><i class="one">'+h(v.timeOut||v.timeIn)+'</i></div></div></div>'+
+        '<div class="erf-f" style="flex:'+(doc?'none':'1')+'"><b>Signature:</b><i class="sig">'+h(doc)+'</i></div><div class="erf-f" style="flex:none"><b>Date:</b><i class="one">'+h(dmy(v.date))+'</i></div><div class="erf-f" style="flex:none"><b>Time:</b><i class="one">'+h(v.timeOut||v.timeIn||NR)+'</i></div></div></div>'+
       '</div><img class="erf-ft" src="'+IMG.footer+'" alt=""></div>';
   }
   function rxPage(v){ var rx=extRx(v); if(!rx) return ''; var p=pOf(v), doc=doctorOf(v);
-    return '<div class="erf-page">'+head(v,p)+'<div class="erf-wrap">'+strip(v,p)+F('Final Diagnosis:',h(v.diagnosis))+'<div class="erf-f"><b>External prescription:</b></div><div class="erf-rx">'+h(rx)+'</div>'+
+    return '<div class="erf-page">'+head(v,p)+'<div class="erf-wrap">'+strip(v,p)+F('Final Diagnosis:',h(dxEn(v.diagnosis)))+'<div class="erf-f"><b>External prescription:</b></div><div class="erf-rx">'+h(rx)+'</div>'+
       '<div class="erf-low" style="margin-top:14mm"><div class="erf-row" style="gap:2mm;justify-content:space-between"><div class="erf-f" style="flex:none"><b>ER Physician Name:</b><i class="one">'+h(doc?'Dr. '+doc:'')+'</i></div><div class="erf-f" style="flex:'+(doc?'none':'1')+'"><b>Signature:</b><i class="sig">'+h(doc)+'</i></div><div class="erf-f" style="flex:none"><b>Date:</b><i class="one">'+h(dmy(v.date))+'</i></div></div></div></div><img class="erf-ft" src="'+IMG.footer+'" alt=""></div>'; }
   function inRange(){ var u=st(), q=low(u.q); return visits().filter(function(v){ var d=iso(v.date); if(!d||d<u.from||d>u.to) return false; if(q){ var p=pOf(v); if(low([v.patientName,v.empId,v.diagnosis,v.id,p.id,p.nameRu].join(' ')).indexOf(q)<0) return false; } return true; })
     .sort(function(a,b){ return String(a.date).localeCompare(String(b.date))||String(a.timeIn||'').localeCompare(String(b.timeIn||'')); }); }
