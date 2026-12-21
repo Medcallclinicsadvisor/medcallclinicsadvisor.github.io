@@ -22730,7 +22730,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
 .erf-wrap{padding:0 14mm 0 17mm}
 .erf-f{display:flex;align-items:baseline;gap:1.6mm;margin-top:.95mm}
 .erf-f>b{font-weight:400;white-space:nowrap;color:#3a3f47}
-.erf-f>i{flex:1;min-width:0;font-style:normal;border-bottom:.3mm dotted #6b7280;min-height:4.9mm;padding:0 1.4mm .1mm;color:#0a3fb3;font-weight:600;font-size:11.4pt;line-height:1.22;overflow-wrap:anywhere}
+.erf-f>i{flex:1;min-width:0;font-style:normal;unicode-bidi:plaintext;border-bottom:.3mm dotted #6b7280;min-height:4.9mm;padding:0 1.4mm .1mm;color:#0a3fb3;font-weight:600;font-size:11.4pt;line-height:1.22;overflow-wrap:anywhere}
 .erf-f>i.def{color:#5b6472;font-weight:400;font-size:10.4pt}
 .erf-f>i.fix{flex:none;min-width:13mm;text-align:center}
 .erf-f>i.one{flex:none;white-space:nowrap}
@@ -22832,7 +22832,20 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var day=iso(v.date), t=mins(v.timeIn), R=((S.data&&S.data.roster)||[]).filter(function(r){ return iso(r.date)===day&&docs[r.staffId]&&!/^L/i.test(tx(r.shift)); }); if(!R.length) return '';
     var fit=R.filter(function(r){ var s=tx(r.shift).toUpperCase(); if(s==='24'||t<0) return true; var dayT=t>=8*60&&t<20*60; return s==='D'?dayT:(s==='N'?!dayT:true); });
     var pick=(fit.length===1?fit:(R.length===1?R:[]))[0]; return pick?docs[pick.staffId]:''; }
-  var SYS={Respiratory:'chest',GIT:'abd',Cardiovascular:'heart',Musculoskeletal:'msk',ENT:'head',Ophthalmology:'head',Dental:'head'};
+  var SYS={Respiratory:'chest',GIT:'abd',Cardiovascular:'heart',Musculoskeletal:'msk',ENT:'head',Ophthalmology:'head',Dental:'head',Neurology:'head',Dermatology:'ext',Trauma:'ext',Surgical:'ext',Renal:'abd',Urology:'abd',Endocrinology:'gen','Infectious Disease':'gen',Allergy:'gen',Psychiatric:'gen',Toxicology:'gen','Occupational Health':'gen',Malnutrition:'gen',Other:'gen'};
+  var KW=[[/bronch|pneum|asthma|lung|chest|cough|wheez/i,'chest'],[/cold|flu|influenza|pharyng|tonsil|sinus|rhinit|otitis|ear|throat|laryng|tooth|dental|eye|conjunct|headache|migraine|head/i,'head'],[/gastr|abdom|colic|diarr|vomit|nausea|dyspep|gerd|constip|renal|urin|kidney|hernia|append/i,'abd'],[/hypertens|blood pressure|palpit|cardi|angina|heart/i,'heart'],[/back|lumb|muscle|myalg|myosit|sprain|strain|joint|arthr|knee|shoulder|neck pain|sacroil/i,'msk'],[/wound|cut|lacer|abras|burn|bite|sting|derm|rash|skin|abscess|dressing|fractur|contus|bruise|injur|trauma|foreign body/i,'ext']];
+  function sysOf(v){ var k=SYS[tx(v.system)]; if(k) return k; var d=tx(v.diagnosis); for(var i=0;i<KW.length;i++) if(KW[i][0].test(d)) return KW[i][1]; return 'gen'; }
+  function title(x){ return tx(x).toLowerCase().replace(/(^|[\s\-'])([a-z])/g,function(m,a,b){ return a+b.toUpperCase(); }); }
+  /* notes hold labelled parts: "Action: … · Nurse: … · Doctor: …", "Old archive: … · Original: …", "From paper ER sheet … | HPI: … | Exam: … | RR: 18/min | Pain: … | Medicines given (…): …" */
+  function noteParts(v){ var n=tx(v.notes), o={free:[]}; if(!n) return o;
+    n.split(/\s+[·|]\s+|\n+/).forEach(function(seg){ seg=tx(seg); if(!seg) return; var m=seg.match(/^([A-Za-z][A-Za-z \/]{1,40}?)(?:\s*\([^)]*\))?\s*:\s*([\s\S]*)$/); if(!m){ if(!/^From paper ER sheet/i.test(seg)) o.free.push(seg); return; }
+      var k=m[1].toLowerCase(), val=tx(m[2]);
+      if(k==='action') o.action=val; else if(k==='doctor'||k==='physician') o.doctor=val; else if(k==='hpi') o.hpi=val; else if(k==='exam') o.exam=val;
+      else if(k==='rr'){ var r=val.match(/\d+/); if(r) o.rr=r[0]; } else if(k==='pain') o.pain=val; else if(k.indexOf('medicines given')===0) o.meds=val;
+      else if(k==='original') o.original=val; else if(k==='final diagnosis on sheet') o.fdx=val;
+      else if(k==='nurse'||k==='company'||k==='old archive'||k==='src') return; else o.free.push(seg); });
+    return o; }
+  function icdOf(v){ var c=tx(v.icd); if(c) return c; var d=tx(v.diagnosis).toLowerCase(), R=(S.data&&S.data.ref)||[]; for(var i=0;i<R.length;i++) if(tx(R[i].diagnosis).toLowerCase()===d&&tx(R[i].icd)) return tx(R[i].icd); return ''; }
   function ageOf(v,p){ var a=tx(v.age); if(a) return a; var d=iso(p.dob), c=iso(v.date)||today(); if(!d) return ''; var y=Number(c.slice(0,4))-Number(d.slice(0,4)); if(c.slice(5)<d.slice(5)) y--; return y>=0&&y<120?String(y):''; }
   function painTx(x){ var t=tx(x); if(t==='') return ''; var n=Number(t); if(isNaN(n)) return t; return n===0?'No pain (0/10)':(n+'/10'); }
   function F(label,val,cls){ return '<div class="erf-f"><b>'+label+'</b><i'+(cls?' class="'+cls+'"':'')+'>'+(val||'')+'</i></div>'; }
@@ -22842,24 +22855,26 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   function strip(v,p){ var c=function(k,x){ return '<div><small>'+k+'</small><span>'+h(x)+'</span></div>'; };
     return '<div class="erf-pt">'+c('Age',ageOf(v,p))+c('Job',p.job)+c('MC No.',p.id||v.patientId)+c('Employee No.',v.empId||p.empId)+c('Nationality',p.citizenship)+'</div>'; }
   function page(v){
-    var p=pOf(v), rel=SYS[tx(v.system)]||'', serious=tx(v.hospitalReferral)==='Yes'||tx(v.ambulance)==='Yes';
-    var ex=function(k){ if(k&&k===rel) return ['',h(v.diagnosis)]; return serious?['','']:['def','Normal']; };
+    var p=pOf(v), np=noteParts(v), rel=sysOf(v), serious=tx(v.hospitalReferral)==='Yes'||tx(v.ambulance)==='Yes';
+    var ex=function(k){ if(k&&k===rel) return ['',h(v.diagnosis)]; if(k==='gen'&&np.exam) return ['',h(np.exam)]; return serious?['','']:['def','Normal']; };
     var exF=function(label,k){ var e=ex(k); return F(label,e[1],e[0]); };
     var chronic=tx(p.chronic), reg=tx(p.regMeds);
     var past=(chronic||'No chronic diseases')+' · '+(reg?'Regular medications: '+reg:'No regular medications');
     var bp=num(v.bpSys)?(num(v.bpSys)+' / '+num(v.bpDia)):'', spo=num(v.spo2), rbs=num(v.rbs);
-    var plan=[tx(v.notes),medsEn(v.meds)]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
+    var cmp=en(v.complaint)||tx(np.original)||tx(v.diagnosis), hpi=np.hpi||np.free.join(' · ')||(cmp?'Patient presented with '+cmp.toLowerCase()+'.':'');
+    var rrv=num(v.rr)||np.rr||'', pnv=tx(v.pain)!==''?painTx(v.pain):(np.pain||'Not recorded');
+    var plan=[np.action,medsEn(v.meds),np.meds]; var rx=extRx(v); if(rx) plan.push('External prescription: '+rx.split('\n').join('; '));
     var ws=en(v.workStatus); if(ws) plan.push(ws+(tx(v.sickDays)?' ('+tx(v.sickDays)+' day'+(Number(v.sickDays)===1?'':'s')+')':''));
     if(tx(v.ambulance)==='Yes') plan.push('Ambulance transfer'+(tx(v.ambulanceHospital)?' to '+tx(v.ambulanceHospital):''));
     var doc=doctorOf(v), row=function(a,b,on){ return '<p'+(on?' class="on"':'')+'><span>'+a+'</span><span>'+b+'</span></p>'; }, on=!serious;
     var td=function(x){ return '<td>'+(serious?'':x)+'</td>'; };
     return '<div class="erf-page">'+head(v,p)+'<div class="erf-wrap">'+strip(v,p)+
-      F('1- Complaint:',h(en(v.complaint)))+F('2- History of present illness:','')+F('3- Past History:',h(past))+
+      F('1- Complaint:',h(cmp))+F('2- History of present illness:',h(hpi))+F('3- Past History:',h(past))+
       '<div class="erf-f"><b>4- Clinical Examination:</b></div><div class="erf-ind"><div class="erf-vit">'+
-        F('Bp',h(bp),'fix')+'<div class="erf-f"><b>Pulse</b><i class="fix">'+h(num(v.pulse))+'</i><b>/min</b></div><div class="erf-f"><b>Temp</b><i class="fix">'+h(num(v.temp))+'</i><b>C°</b></div><div class="erf-f"><b>R.R</b><i class="fix">'+h(num(v.rr))+'</i><b>/min</b></div>'+F('SO<sup>2</sup>',h(spo?spo+'%':''),'fix')+'</div>'+
+        F('Bp',h(bp),'fix')+'<div class="erf-f"><b>Pulse</b><i class="fix">'+h(num(v.pulse))+'</i><b>/min</b></div><div class="erf-f"><b>Temp</b><i class="fix">'+h(num(v.temp))+'</i><b>C°</b></div><div class="erf-f"><b>R.R</b><i class="fix">'+h(rrv)+'</i><b>/min</b></div>'+F('SO<sup>2</sup>',h(spo?spo+'%':''),'fix')+'</div>'+
         F('Allergy:',h(tx(p.allergy)||'No known allergy'))+exF('General Appearance:','gen')+
         '<div class="erf-row">'+exF('Head &amp; Neck:','head')+exF('Chest:','chest')+'</div><div class="erf-row">'+exF('Heart:','heart')+exF('Abdomen:','abd')+'</div>'+
-        exF('Musculoskeletal (Muscles &amp; Joints):','msk')+exF('Extremities:','ext')+F('Pain:',h(painTx(v.pain)))+'</div>'+
+        exF('Musculoskeletal (Muscles &amp; Joints):','msk')+exF('Extremities:','ext')+F('Pain:',h(pnv))+'</div>'+
       '<div class="erf-gcs"><div class="erf-box"><h4>OPEN</h4>'+row('Spontaneously',4,on)+row('To Speech',3)+row('To Pain',2)+row('No Eye Opening',1)+row('Closed / Swelling',0)+'</div>'+
         '<div class="erf-box"><h4>VERBAL</h4>'+row('Oriented',5,on)+row('Confused (Time, Place)',4)+row('Inappropriate Speech',3)+row('Vocalization',2)+row('No Vocalization',1)+row('Endo Tracheal Tube',0)+'</div>'+
         '<div class="erf-box"><h4>BEST MOTOR<br>RESPONSE</h4>'+row('Obeys Command',6,on)+row('Localize Pain',5)+row('Flexion Withdrawal',4)+row('Extension',3)+row('Abnormal Flexion',2)+row('A reflexes',1)+'</div></div>'+
@@ -22867,8 +22882,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
         '<tr><th class="g" rowspan="2" style="font-weight:600">TIME</th><th class="g" colspan="4">GCS</th><th class="g" colspan="2">PUPILS</th><th class="g" colspan="4">LIMB MOVEMENT</th></tr>'+
         '<tr><th class="s">Eyes<br>open</th><th class="s">Best<br>verbal</th><th class="s">Best<br>motor</th><th class="s">Total</th><th class="s">RT</th><th class="s">Left</th><th class="s">RT.<br>arm</th><th class="s">LT.<br>arm</th><th class="s">RT<br>leg</th><th class="s">LT<br>leg</th></tr>'+
         '<tr>'+td(h(v.timeIn))+td(4)+td(5)+td(6)+td(15)+td('Reactive')+td('Reactive')+td('Normal')+td('Normal')+td('Normal')+td('Normal')+'</tr><tr>'+new Array(12).join('<td></td>')+'</tr></table></div>'+
-      '<div class="erf-low"><div class="erf-row">'+F('Laboratory:','')+F('RBS:',h(rbs?rbs+' mg/dl':''))+'</div>'+F('X-ray:','')+F('Others:','')+F('Provisional Diagnosis:','')+
-        F('Consulting other Specialties:',h(tx(v.hospitalReferral)==='Yes'?(tx(v.hospital)||'Hospital referral'):''))+F('Final Diagnosis:',h(v.diagnosis))+F('ICD10:',h(v.icd))+
+      '<div class="erf-low"><div class="erf-row">'+F('Laboratory:','N/A')+F('RBS:',h(rbs?rbs+' mg/dl':'N/A'))+'</div>'+F('X-ray:','N/A')+F('Others:','N/A')+F('Provisional Diagnosis:',h(v.diagnosis))+
+        F('Consulting other Specialties:',h(tx(v.hospitalReferral)==='Yes'?(tx(v.hospital)||'Hospital referral'):'None'))+F('Final Diagnosis:',h(v.diagnosis))+F('ICD10:',h(icdOf(v)))+
         F('Prescription / Plan of care:',h(plan.filter(Boolean).join('  ·  ')))+
         '<div class="erf-row" style="gap:2mm;justify-content:space-between"><div class="erf-f" style="flex:none"><b>ER Physician Name:</b><i class="one">'+h(doc?'Dr. '+doc:'')+'</i></div>'+
         '<div class="erf-f" style="flex:'+(doc?'none':'1')+'"><b>Signature:</b><i class="sig">'+h(doc)+'</i></div><div class="erf-f" style="flex:none"><b>Date:</b><i class="one">'+h(dmy(v.date))+'</i></div><div class="erf-f" style="flex:none"><b>Time:</b><i class="one">'+h(v.timeOut||v.timeIn)+'</i></div></div></div>'+
@@ -22892,8 +22907,12 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var d=fr.contentWindow.document; d.open(); d.write(html); d.close();
     var go=function(){ var w=fr.contentWindow; var imgs=[].slice.call(d.images||[]);
       Promise.all(imgs.map(function(im){ return im.complete?0:new Promise(function(r){ im.onload=im.onerror=r; }); }).concat([d.fonts&&d.fonts.ready?d.fonts.ready:0]))
-        .then(function(){ setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} setTimeout(function(){ if(fr.parentNode) fr.parentNode.removeChild(fr); },60000); },250); }); };
+        .then(function(){ try{ fitPages(d); }catch(e){} setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} setTimeout(function(){ if(fr.parentNode) fr.parentNode.removeChild(fr); },60000); },250); }); };
     var once=false, go1=function(){ if(once) return; once=true; go(); }; if(d.readyState==='complete') go1(); else { fr.onload=go1; setTimeout(go1,2500); } }
+  function fitPages(root){ [].slice.call((root||document).querySelectorAll('.erf-page')).forEach(function(pg){ var w=pg.querySelector('.erf-wrap'), ft=pg.querySelector('.erf-ft'); if(!w||!ft) return;
+      w.style.transform=''; w.style.width=''; w._k=1; var lim=ft.offsetTop-6;
+      for(var i=0;i<5;i++){ var top=w.offsetTop, hgt=w.scrollHeight, cur=w._k; if(top+hgt*cur<=lim) break; var k=Math.max(0.6,Math.min(1,(lim-top)/hgt)); if(Math.abs(k-cur)<0.004) k=Math.max(0.6,cur-0.02); w._k=k; w.style.transformOrigin='top left'; w.style.transform='scale('+k+')'; w.style.width=(100/k)+'%'; } }); }
+  window.erfFit=fitPages;
   window.erfPrint=function(ids){ ids=[].concat(ids||[]); doPrint(visits().filter(function(v){ return ids.indexOf(v.id)>=0; })); };
   function closeOv(){ var o=document.getElementById('erfOv'); if(o&&o.parentNode) o.parentNode.removeChild(o); }
   function dlg(inner){ closeOv(); var o=document.createElement('div'); o.id='erfOv'; o.innerHTML='<div class="erf-dlg">'+inner+'</div>'; o.onclick=function(e){ if(e.target===o) closeOv(); }; document.body.appendChild(o); var x=document.getElementById('erfX'); if(x) x.onclick=closeOv; return o; }
@@ -22905,7 +22924,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     var b=document.getElementById('erfBack'); if(b) b.onclick=openList;
     var rx=document.getElementById('erfRx'); if(rx) rx.onchange=function(){ u.rx=rx.checked?1:0; };
     document.getElementById('erfP').onclick=function(){ doPrint([v]); };
-    fit(); setTimeout(fit,150); }
+    try{ fitPages(document.getElementById('erfZoom')); }catch(e){} fit(); setTimeout(function(){ try{ fitPages(document.getElementById('erfZoom')); }catch(e){} fit(); },300); }
   function openList(){ var u=st(), L=inRange(), nSel=L.filter(function(v){ return u.sel[v.id]; }).length, hh='';
     hh+='<div class="top"><b style="flex:1">🧾 '+esc(T('title'))+'</b><button type="button" class="btn sm" id="erfX" style="font-weight:700;min-width:34px">✕</button></div><div class="body">';
     hh+='<div class="erf-bar"><label class="muted small">'+esc(T('from'))+' <input type="date" class="erf-in" id="erfFrom" value="'+esc(u.from)+'"></label><label class="muted small">'+esc(T('to'))+' <input type="date" class="erf-in" id="erfTo" value="'+esc(u.to)+'"></label>'+
