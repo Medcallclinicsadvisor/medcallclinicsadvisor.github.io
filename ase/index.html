@@ -23151,5 +23151,78 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
 })();
 
 </script>
+<script>/* ---------- Roster print: the whole month on one landscape A4 page (21 Dec 2026) ---------- */
+(function(){
+  var COL={D:['#fef3c7','#92400e'],N:['#e0e7ff','#3730a3'],'24':['#cfdff8','#183560'],L:['#f2f4f7','#98a2b3'],C:['#fce7f3','#9d174d']};
+  function liveCols(){ /* same colours the app shows on screen (24h follows the theme) */ try{ var cs=getComputedStyle(document.documentElement), a=cs.getPropertyValue('--g44').trim(), b=cs.getPropertyValue('--g17').trim(); if(a&&b) COL['24']=[a,b]; }catch(e){} }
+  function rsPrint(){
+    liveCols();
+    var u=S.ui.staff||{}, mo=u.month||today().slice(0,7), y=Number(mo.slice(0,4)), m=Number(mo.slice(5,7)), nd=new Date(y,m,0).getDate(), days=[];
+    for(var i=1;i<=nd;i++) days.push(mo+'-'+pad(i));
+    var rp=u.rp||{}, cur=function(d,sid){ var k=d+'|'+sid; return (k in rp)?rp[k]:rosterShift(d,sid); };
+    var staff=(S.data.staff||[]).filter(function(x){ return x.status!=='Inactive'; }).sort(function(a,b){ return jobRank(a.job)-jobRank(b.job)||String(a.name).localeCompare(String(b.name),'ar'); });
+    var ST=shiftStartMin(), ov=function(s,e,a,b){ var t=0; for(var o=-1440;o<=1440;o+=1440){ t+=Math.max(0,Math.min(e,b+o)-Math.max(s,a+o)); } return t; };
+    var part=function(c){ if(c==='D') return {d:1,n:0}; if(c==='N') return {d:0,n:1}; if(c==='24') return {d:1,n:1}; var cc=cParse(c); if(!cc) return {d:0,n:0}; var e=cc.e<=cc.s?cc.e+1440:cc.e; return {d:ov(cc.s,e,ST,ST+720)>=60?1:0, n:ov(cc.s,e,ST+720,ST+1440)>=60?1:0}; };
+    var wd=['حد','اتنين','تلات','أربع','خميس','جمعة','سبت'], clinic=(S.data.settings&&S.data.settings.clinicName)||'';
+    var cell=function(c){ if(!c) return '<td></td>'; var k=c==='24'?'24':(cParse(c)?'C':c), col=COL[k]||COL.L, cc=cParse(c);
+      var h24=function(x){ x=((x%1440)+1440)%1440; var hh=Math.floor(x/60), mm=x%60; return hh+(mm?':'+pad(mm):''); }; var txt=cc?'<span dir="ltr">'+h24(cc.s)+'–'+h24(cc.e)+'</span>':(k==='24'?'24':shortCode(c));
+      return '<td style="background:'+col[0]+';color:'+col[1]+'"'+(cc?' class="cu"':'')+'>'+txt+'</td>'; };
+    var rows=staff.map(function(x){ var n={D:0,N:0,'24':0,L:0,C:0};
+      var cs=days.map(function(d){ var c=cur(d,x.id); if(c){ var k=c==='24'?'24':(cParse(c)?'C':c); if(n[k]!==undefined) n[k]++; } return cell(c); }).join('');
+      return '<tr><td class="nm"><b>'+esc(x.name)+'</b><span>'+esc(jobLbl(x.job))+'</span></td>'+cs+'<td class="tt">'+n.D+'</td><td class="tt">'+n.N+'</td><td class="tt">'+n['24']+'</td><td class="tt">'+n.C+'</td><td class="tt">'+n.L+'</td></tr>'; }).join('');
+    var cover=function(kind){ return days.map(function(d){ var k=0; staff.forEach(function(x){ var c=cur(d,x.id); if(c&&part(c)[kind]) k++; }); return '<td class="cv'+(k?'':' zero')+'">'+k+'</td>'; }).join(''); };
+    var head=days.map(function(d){ var w=new Date(d+'T12:00:00').getDay(); return '<th class="'+(w===5?'fri':'')+'">'+Number(d.slice(8))+'<i>'+wd[w]+'</i></th>'; }).join('');
+    var css='@page{size:A4 landscape;margin:7mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;color:#111827;direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+      '.hd{display:flex;align-items:flex-end;justify-content:space-between;margin:0 0 2.5mm}.hd h1{margin:0;font-size:15pt}.hd .s{font-size:9pt;color:#475467}'+
+      'table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.6pt}col.nm{width:34mm}col.d{width:auto}col.t{width:7.4mm}'+
+      'th,td{border:.25mm solid #b8c2cc;text-align:center;padding:0;height:6.6mm;overflow:hidden;white-space:nowrap}th{background:#eef3f6;font-weight:700;font-size:7.4pt;height:8mm;line-height:1.1}th i{display:block;font-style:normal;font-weight:400;font-size:5.4pt;color:#475467}th.fri{color:#b42318}'+
+      'tbody tr{height:'+(staff.length>22?'5.2mm':'6.6mm')+'}td{font-weight:700}td.cu{font-size:5.4pt;font-weight:700;letter-spacing:-.1px}td.nm{text-align:right;padding:0 1.6mm;white-space:nowrap}td.nm b{display:block;font-size:7.8pt;overflow:hidden;text-overflow:ellipsis}td.nm span{display:block;font-size:6.2pt;color:#667085;font-weight:400}'+
+      'td.tt{background:#f6f8fa;font-size:7.4pt}tfoot td{background:#fafbfc;font-weight:600;height:5.6mm}tfoot td.nm{font-size:7.2pt}td.cv.zero{color:#b42318;background:#fdecea}'+
+      '.lg{display:flex;gap:4mm;flex-wrap:wrap;margin-top:2.5mm;font-size:8pt;align-items:center}.lg span{display:inline-flex;align-items:center;gap:1.2mm}.lg i{display:inline-block;width:5mm;height:3.6mm;border-radius:.6mm;font-style:normal;text-align:center;font-weight:700;font-size:7pt;line-height:3.6mm}'+
+      '.ft{margin-top:2mm;font-size:7pt;color:#667085;display:flex;justify-content:space-between}';
+    var lg='<div class="lg">'+[['D','نهار',shiftHours('D')],['N','ليل',shiftHours('N')],['24','24 ساعة',''],['L','إجازة',''],['C','ساعات مخصصة','مثلاً 14–22 = من 2 الضهر لـ 10 بالليل']].map(function(r){ var c=COL[r[0]]; return '<span><i style="background:'+c[0]+';color:'+c[1]+'">'+(r[0]==='24'?'24':(r[0]==='C'?'⏱':shortCode(r[0])))+'</i>'+r[1]+(r[2]?' ('+esc(r[2])+')':'')+'</span>'; }).join('')+'<span style="margin-inline-start:auto;color:#b42318">الجمعة باللون الأحمر</span></div>';
+    var html='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>روستر '+mo+'</title><style>'+css+'</style></head><body>'+
+      '<div class="hd"><h1>روستر شهر '+esc(mo.slice(5,7)+' / '+mo.slice(0,4))+'</h1><div class="s">'+esc(clinic)+' · '+staff.length+' من الفريق</div></div>'+
+      '<table><colgroup><col class="nm">'+days.map(function(){ return '<col class="d">'; }).join('')+'<col class="t"><col class="t"><col class="t"><col class="t"><col class="t"></colgroup>'+
+      '<thead><tr><th>الاسم</th>'+head+'<th>نهار</th><th>ليل</th><th>24</th><th>مخصص</th><th>إجازة</th></tr></thead><tbody>'+rows+'</tbody>'+
+      '<tfoot><tr><td class="nm">☀️ موجودين بالنهار</td>'+cover('d')+'<td colspan="5"></td></tr><tr><td class="nm">🌙 موجودين بالليل</td>'+cover('n')+'<td colspan="5"></td></tr></tfoot></table>'+lg+
+      '<div class="ft"><span>اتطبع '+esc(fd(today()))+'</span><span>MEDCALL</span></div></body></html>';
+    var old=document.getElementById('rsPrintFrame'); if(old) old.remove();
+    var f=document.createElement('iframe'); f.id='rsPrintFrame'; f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f); var d=f.contentWindow.document; d.open(); d.write(html); d.close();
+    setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ window.print(); } },350);
+  }
+  window.rsPrint=rsPrint;
+  var sp=ACTIONS['staff-print']; ACTIONS['staff-print']=function(el){ if(S.ui&&S.ui.staff&&S.ui.staff.tab==='roster'){ rsPrint(); return; } return sp?sp.apply(this,arguments):window.print(); };
+
+  /* ---- carry the roster forward to a month: continues each person's own repeating pattern ---- */
+  function rsPeriod(seq){ var n=seq.length, f=0; while(f<n&&!seq[f]) f++; for(var p=1;p<=28;p++){ var st=Math.max(f+p,n-28); if(n-st<Math.max(p,7)) continue; var ok=true; for(var i=st;i<n;i++){ if(seq[i]!==seq[i-p]){ ok=false; break; } } if(ok) return p; } return (n-f>=28)?28:7; }
+  function rsCarry(mo){
+    var u=S.ui.staff; u.rp=u.rp||{}; u.rw=u.rw||{};
+    var y=Number(mo.slice(0,4)), m=Number(mo.slice(5,7)), nd=new Date(y,m,0).getDate(), first=mo+'-01', W=56;
+    var src=[]; for(var i=W;i>=1;i--) src.push(addDays(first,-i));
+    var go=function(){
+      var cur=function(d,sid){ var k=d+'|'+sid; return (k in u.rp)?u.rp[k]:rosterShift(d,sid); };
+      var n=0, ppl=0;
+      (S.data.staff||[]).filter(function(x){ return x.status!=='Inactive'; }).forEach(function(x){
+        var seq=src.map(function(d){ return cur(d,x.id)||''; }); if(!seq.some(Boolean)) return;
+        var p=rsPeriod(seq), ext=seq.slice(), got=0;
+        for(var k=0;k<nd;k++){ var v=ext[ext.length-p]; ext.push(v); var d=mo+'-'+pad(k+1), key=d+'|'+x.id;
+          if(v&&!cur(d,x.id)){ if(!(key in u.rw)) u.rw[key]=rosterShift(d,x.id); u.rp[key]=v; n++; got++; } }
+        if(got) ppl++; });
+      toast(n?('اترحّل '+n+' شيفت لـ '+ppl+' من الفريق على شهر '+mo+'. راجعهم ودوس 💾 حفظ'):'مفيش حاجة تترحّل: يا إما الشهر ده متملي، يا إما الشهر اللي قبله فاضي',!n); render(); };
+    var cutoff=addDays(today(),-62); S.rsLoaded=S.rsLoaded||{};
+    if(src[0]<cutoff){ toast('بحمّل روستر الشهور اللي فاتت…'); call('api_getRoster',src[0],src[W-1]).then(function(r){ var have={}; S.data.roster.forEach(function(x){ have[x.date+'|'+x.staffId]=1; }); (r||[]).forEach(function(x){ if(!have[x.date+'|'+x.staffId]) S.data.roster.push(x); }); S.data.roster=S.data.roster.slice(); go(); }).catch(function(e){ toast(errMsg(e),true); }); }
+    else go();
+  }
+  window.rsCarry=rsCarry;
+  ACTIONS['rs-copy']=function(){ rsCarry(S.ui.staff.month||today().slice(0,7)); };
+  ACTIONS['rs-next']=function(){ var u=S.ui.staff; if(Object.keys(u.rp||{}).length){ toast('احفظ التعديلات الأول وبعدين رحّل',true); return; }
+    var mo=u.month||today().slice(0,7), y=Number(mo.slice(0,4)), m=Number(mo.slice(5,7)); m++; if(m>12){ m=1; y++; } u.month=y+'-'+pad(m); rsCarry(u.month); };
+  try{ if(typeof RO_ACTS==='object') RO_ACTS['rs-next']=1; }catch(e){}
+  var rp0=rosterPage; rosterPage=function(){ var h=rp0.apply(this,arguments);
+    return h.replace(/<button class="btn" data-act="rs-copy"[^>]*>[^<]*<\/button>/,'<button class="btn" data-act="rs-copy" title="يكمّل نفس نظام كل واحد من الشهر اللي قبله على الأيام الفاضية بس">⧉ كمّل من الشهر اللي فات</button><button class="btn" data-act="rs-next" title="يفتح الشهر الجاي ويكمّل فيه نفس الروستر">➡ رحّل للشهر الجاي</button>'); };
+})();
+</script>
 </body>
 </html>
