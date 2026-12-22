@@ -23252,5 +23252,28 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     return h.replace(/<button class="btn" data-act="rs-copy"[^>]*>[^<]*<\/button>/,'<button class="btn" data-act="rs-copy" title="يكمّل نفس نظام كل واحد من الشهر اللي قبله على الأيام الفاضية بس">⧉ كمّل من الشهر اللي فات</button><button class="btn" data-act="rs-next" title="يفتح الشهر الجاي ويكمّل فيه نفس الروستر">➡ رحّل للشهر الجاي</button>'); };
 })();
 </script>
+<script>
+/* odofix (22 Dec 2026): a refusal opens the record that holds the reading;
+   a neighbour corrected together with this record is announced. Server side: odofix block at the end of the script. */
+(function(){
+  var T={
+    fut:function(l,k){ return ML(l[0]+' ('+k+') لسه مجاش — راجع التاريخ والوقت.',l[1]+' ('+k+') has not come yet — check the date and time.',l[2]+' ('+k+') ещё не наступило — проверьте дату и время.'); },
+    out:['وقت التحرك','The departure time','Время выезда'], back:['وقت الوصول','The arrival time','Время прибытия'], fuel:['وقت التفويل','The refuelling time','Время заправки'], day:['التاريخ','The date','Дата'] };
+  function say(m){ var x;
+    if((x=/^(وقت التحرك|وقت الوصول|وقت التفويل|التاريخ) \((.+)\) لسه مجاش/.exec(m))) return T.fut(x[1]===T.out[0]?T.out:(x[1]===T.back[0]?T.back:(x[1]===T.day[0]?T.day:T.fuel)),x[2]);
+    if((x=/^قراءة العداد عند (التحرك|الوصول) \(([\d.]+)\) أكبر من قراءة متسجلة بعدها \(([\d.]+) — ([^)]+)\)\.$/.exec(m))) return ML(m,'The '+(x[1]==='التحرك'?'departure':'arrival')+' odometer ('+x[2]+') is higher than one recorded after it ('+x[3]+' — '+x[4]+').','Показание '+(x[1]==='التحرك'?'при выезде':'по прибытии')+' ('+x[2]+') больше записанного после него ('+x[3]+' — '+x[4]+').');
+    if((x=/^القراية دي مرتبطة بحركة (\S+) (\S*) — وصولها \(([\d.]+)\) هيبقى أقل من تحركها \(([\d.]+)\)/.exec(m))) return ML(m,'This reading is shared with the movement of '+x[1]+' '+x[2]+' — its arrival ('+x[3]+') would be below its departure ('+x[4]+'). Correct that movement first.','Это показание связано с поездкой '+x[1]+' '+x[2]+' — прибытие ('+x[3]+') станет меньше выезда ('+x[4]+'). Сначала исправьте её.');
+    if((x=/^القراية \(([\d.]+)\) (أكبر من قراءة متسجلة بعدها|أقل من قراءة متسجلة قبلها) \(([\d.]+) — ([^)]+)\)\.$/.exec(m))) return ML(m,'The reading ('+x[1]+') is '+(/بعدها/.test(x[2])?'higher than one recorded after it':'lower than one recorded before it')+' ('+x[3]+' — '+x[4]+').','Показание ('+x[1]+') '+(/بعدها/.test(x[2])?'больше записанного после него':'меньше записанного до него')+' ('+x[3]+' — '+x[4]+').');
+    return m; }
+  var m0=mErr; mErr=function(msg){ var x=/\s*\[(LG\d+)\]$/.exec(String(msg||'')), t=x?String(msg).slice(0,x.index):msg; m0.call(this,say(String(t||'')));
+    var r=x&&lgRecById(x[1]), e=$('#modal .merr'); if(!r||!e||(r.type!=='trip'&&r.type!=='fuel')) return;
+    var d=lgData(r), b=document.createElement('button'); b.type='button'; b.className='btn sm notr'; b.style.cssText='display:block;margin-top:8px';
+    b.textContent=ML('افتح السجل ده','Open that record','Открыть эту запись')+' — '+(r.type==='fuel'?'⛽':'🚑')+' '+fd(r.date)+' '+(d.outAt||d.at||'');
+    b.onclick=function(){ if(r.type==='fuel') lgFuelForm(r.id); else lgTripForm(r.id); }; e.appendChild(b); };
+  var t0=toast; toast=function(m,e){ var y=String(m==null?'':m), z=y.replace(/\s*\[LG\d+\]$/,''); return z===y?t0.apply(this,arguments):t0.call(this,say(z),e); };
+  var c0=call; call=function(fn){ var p=c0.apply(this,arguments); if(fn!=='api_saveLog'||!p||!p.then) return p;
+    return p.then(function(r){ try{ var L=r&&r.odoLinked; if(L&&L.length) setTimeout(function(){ toast(ML('القراية اتصلّحت كمان في: ','The reading was also corrected in: ','Показание также исправлено в: ')+L.map(function(x){ return (x.type==='fuel'?'⛽ ':'🚑 ')+fd(x.date)+' ('+x.id+')'; }).join('، ')); },900); }catch(e){} return r; }); };
+})();
+</script>
 </body>
 </html>
