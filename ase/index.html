@@ -23090,7 +23090,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     if(!p||!isWound()){ el.innerHTML=''; return; }
     var key=v.patientId+'|'+(v.id||'new'), st=FS[key]=FS[key]||{dirty:null,bk:null,np:false};
     var x=last(p), y=x?yrs(now0(),Dt(x.date)):null; if(!st.bk&&x) st.bk=bucketOf(y);
-    var given=all(p).filter(function(r){ return r.v==='tt'&&r.visit===key; })[0];
+    var given=all(p).filter(function(r){ return r.v==='tt'&&r.visit===key&&(v.id||Date.now()-Date.parse(String(r.at||'').replace(' ','T')+'Z')<432e5); })[0];
     if(given){ el.innerHTML='<div class="vx-al ok"><div class="vx-alh">✅ جرعة تيتانوس اتسجلت مع الحالة دي ('+esc(show(given))+')</div></div>'; return; }
     var a=(st.bk&&st.dirty!==null)?advise(st.bk,st.dirty,st.np):null, need=a&&(a.need||a.tig);
     var seg=function(attr,map,cur){ return '<div class="vx-seg">'+Object.keys(map).map(function(k){ return '<button type="button" class="'+(cur===k?'on':'')+'" '+attr+'="'+k+'">'+esc(map[k])+'</button>'; }).join('')+'</div>'; };
@@ -23273,6 +23273,65 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   var t0=toast; toast=function(m,e){ var y=String(m==null?'':m), z=y.replace(/\s*\[LG\d+\]$/,''); return z===y?t0.apply(this,arguments):t0.call(this,say(z),e); };
   var c0=call; call=function(fn){ var p=c0.apply(this,arguments); if(fn!=='api_saveLog'||!p||!p.then) return p;
     return p.then(function(r){ try{ var L=r&&r.odoLinked; if(L&&L.length) setTimeout(function(){ toast(ML('القراية اتصلّحت كمان في: ','The reading was also corrected in: ','Показание также исправлено в: ')+L.map(function(x){ return (x.type==='fuel'?'⛽ ':'🚑 ')+fd(x.date)+' ('+x.id+')'; }).join('، ')); },900); }catch(e){} return r; }); };
+})();
+</script>
+<script>/* ---------- A22 (audit of 22 Dec 2026): the case, the injury and the tetanus record talk to each other ---------- */
+(function(){
+  /* allergy matcher: same additions as the server (A22) */
+  try{
+    ALG_CLS.forEach(function(c){ if(c.k==='sulfa') ['a','d'].forEach(function(f){ c[f]=new RegExp(c[f].source+'|septazol|sutrim|سيبتازول|سبتازول|سوتريم|سوترم'); }); });
+    var an0=algNorm; algNorm=function(s){ return an0(s).replace(/باراسيتامول/g,'باراسيتمول').replace(/سيفتي/g,'safety'); };
+  }catch(e){ console.error(e); }
+  /* the tetanus page is not for the driver */
+  try{ if(PERM_PAGES.driver) delete PERM_PAGES.driver.vax; }catch(e){}
+  function whyOk(w){ return String(w||'').trim().length>=12; }
+  function leaveMin(j,v){ if(v.workStatus!=='Sick Leave'||!(n(v.sickDays)>=1)) return 0; var e=v.expectedReturn||addDays(v.date,n(v.sickDays)); return diffDays(j.date||v.date,e)-1; }
+  function after(v,isNew){
+    if(!v||v.status==='Cancelled'||/^MP/.test(String(v.id))) return;
+    /* a dose given while the case was being written gets the case number */
+    if(isNew){ try{ var p=D.pById[v.patientId], k=v.patientId+'|new', a=p&&p.vax?(typeof p.vax==='string'?JSON.parse(p.vax):p.vax):[], hit=false;
+      if(Array.isArray(a)){ a.forEach(function(x){ if(x&&x.visit===k){ x.visit=v.id; hit=true; } }); if(hit){ var js=JSON.stringify(a); call('api_vaxSave',p.id,js).then(function(r){ if(r&&r.patient) for(var q in r.patient) p[q]=r.patient[q]; }).catch(function(e){ console.error(e); }); } } }catch(e){ console.error(e); } }
+    if(typeof injOn!=='function'||!injOn()) return;
+    var linked=injList().filter(function(j){ return j.visitId===v.id; });
+    if(!linked.length){
+      if(isNew&&/^[ST]\d/i.test(String(v.icd||''))) setTimeout(function(){ if(MODAL||S.lastSaved&&S.lastSaved.id!==v.id) return;
+        confirmBox(ML('دي إصابة شغل؟','Is this a work injury?','Это производственная травма?'),ML('تشخيص الحالة '+v.id+' إصابة، ومش مربوطة بسجل إصابات العمل. لو حصلت في الشغل، سجّلها دلوقتي.','Case '+v.id+' is an injury and is not in the work-injury log. If it happened at work, record it now.','Случай '+v.id+' — травма, но её нет в журнале производственных травм. Если она произошла на работе, запишите её сейчас.'),ML('أيوه، سجّلها','Yes, record it','Да, записать')).then(function(ok){
+          if(ok){ IJ_PRE={visitId:v.id,patientId:v.patientId,date:v.date,time:v.timeIn||''}; injForm(null); } }); },900);
+      return; }
+    var bad=linked.filter(function(j){ var m=leaveMin(j,v); return m>=1&&(j.severity!=='LTI'||n(j.daysLost)<m)&&!whyOk(j.classWhy); })[0];
+    if(bad&&!isNew) setTimeout(function(){ if(MODAL) return;
+      confirmBox(ML('الإصابة محتاجة تتراجع','The injury needs a review','Травму нужно проверить'),ML('الحالة '+v.id+' فيها إجازة '+n(v.sickDays)+' يوم، والإصابة '+bad.id+' متسجلة بأيام ضايعة أقل. تفتحها تظبطها؟','Case '+v.id+' has '+n(v.sickDays)+' days of sick leave, and injury '+bad.id+' has fewer days lost. Open it?','В случае '+v.id+' больничный '+n(v.sickDays)+' дн., а в травме '+bad.id+' потерянных дней меньше. Открыть?'),ML('افتح الإصابة','Open the injury','Открыть травму')).then(function(ok){ if(ok) injForm(bad.id); }); },900);
+  }
+  var av0=applyVisitResult; applyVisitResult=function(r){ var isNew=!!(r&&r.visit)&&!(S.data.visits||[]).some(function(x){ return x.id===r.visit.id; }), out=av0.apply(this,arguments); try{ after(r&&r.visit,isNew); }catch(e){ console.error(e); } return out; };
+  (function(x){ for(var k in x){ if(I18N.en[k]===undefined) I18N.en[k]=x[k][0]; if(I18N.ru[k]===undefined) I18N.ru[k]=x[k][1]; } })({
+"مفيش بيانات":["No data","Нет данных"],
+"التيتانوس":["Tetanus","Столбняк"],"💉 تيتانوس":["💉 Tetanus","💉 Столбняк"],"💉 متابعة التيتانوس":["💉 Tetanus follow-up","💉 Контроль прививок от столбняка"],
+"محمي (آخر جرعة أقل من 5 سنين)":["Protected (last dose under 5 years ago)","Защищён (последняя доза менее 5 лет назад)"],"من 5 لـ 10 سنين":["5 to 10 years","5–10 лет"],"الجرح الملوث بس محتاج جرعة":["Only a dirty wound needs a dose","Доза нужна только при загрязнённой ране"],
+"محتاج منشطة":["Booster due","Нужна ревакцинация"],"أكتر من 10 سنين":["Over 10 years","Более 10 лет"],"مش متسجل":["Not recorded","Не записано"],"أي جرح: ياخد جرعة":["Any wound: give a dose","Любая рана: ввести дозу"],
+"المتسجلين":["Recorded","Записанные"],"محمي":["Protected","Защищён"],"بحث بالاسم أو الرقم":["Search by name or number","Поиск по имени или номеру"],"مفيش حد هنا":["Nobody here","Здесь никого нет"],"رقم وظيفي":["Employee no.","Таб. №"],
+"جرح نضيف":["Clean wound","Чистая рана"],"جرح ملوث":["Dirty wound","Загрязнённая рана"],"💉 سجّل":["💉 Record","💉 Записать"],"أول 300 — استخدم البحث":["First 300 — use the search","Первые 300 — используйте поиск"],
+"التطعيمات الإجبارية وهو صغير معتبرة متكملة. اقتراح حسب القاعدة — القرار للدكتور.":["Compulsory childhood vaccines are taken as complete. A suggestion by the rule — the doctor decides.","Обязательные детские прививки считаются сделанными. Подсказка по правилу — решает врач."],
+"اقتراح حسب القاعدة — القرار للدكتور.":["A suggestion by the rule — the doctor decides.","Подсказка по правилу — решает врач."],
+"مش متسجل — غالباً آخر جرعة وهو صغير":["Not recorded — last dose was probably in childhood","Не записано — последняя доза, вероятно, в детстве"],"? مش متسجل — غالباً آخر جرعة وهو صغير":["? Not recorded — last dose was probably in childhood","? Не записано — последняя доза, вероятно, в детстве"],
+"ياخد جرعة":["Give a dose","Ввести дозу"],"آخر جرعة":["Last dose","Последняя доза"],"محمي لحد":["Protected until","Защищён до"],"حوالي":["about","около"],
+"＋ تسجيل جرعة":["＋ Record a dose","＋ Записать дозу"],"لو جه بجرح نضيف":["With a clean wound","При чистой ране"],"لو جه بجرح ملوث / عميق":["With a dirty / deep wound","При загрязнённой / глубокой ране"],"سجّلها":["Recorded by","Записал"],"المصدر":["Source","Источник"],
+"مفيش جرعات متسجلة. التطعيمات الإجبارية وهو صغير معتبرة متكملة.":["No doses recorded. Compulsory childhood vaccines are taken as complete.","Дозы не записаны. Обязательные детские прививки считаются сделанными."],
+"اتدّت في العيادة":["Given in the clinic","Введена в клинике"],"كارت التطعيم":["Vaccination card","Прививочная карта"],"العامل قال":["Worker's word","Со слов работника"],
+"💉 تسجيل جرعة تيتانوس — ":["💉 Record a tetanus dose — ","💉 Записать дозу от столбняка — "],"💉 تسجيل جرعة تيتانوس —":["💉 Record a tetanus dose —","💉 Записать дозу от столбняка —"],
+"لو التاريخ مش معروف بالظبط، اكتب السنة بس (هتتسجل «حوالي»)":["If the exact date is not known, write the year only (saved as «about»)","Если точная дата неизвестна, укажите только год (сохранится как «около»)"],"مثال: 2019":["e.g. 2019","напр. 2019"],
+"اكتب التاريخ أو السنة":["Write the date or the year","Укажите дату или год"],"اتسجلت ✅":["Recorded ✅","Записано ✅"],"مسح الجرعة":["Delete the dose","Удалить дозу"],"تمسح الجرعة دي من السجل؟":["Delete this dose from the record?","Удалить эту дозу из записи?"],
+"⚠ تيتانوس — ياخد جرعة Td":["⚠ Tetanus — give a Td dose","⚠ Столбняк — ввести дозу Td"],"✓ تيتانوس — مش محتاج":["✓ Tetanus — not needed","✓ Столбняк — не требуется"],"🩹 تيتانوس — جاوب السؤالين":["🩹 Tetanus — answer the two questions","🩹 Столбняк — ответьте на два вопроса"],
+"آخر حقنة تيتانوس خدها إمتى؟":["When was the last tetanus shot?","Когда была последняя прививка от столбняка?"],"نوع الجرح؟":["Type of wound?","Тип раны?"],"نضيف وبسيط":["Clean and minor","Чистая, небольшая"],"ملوث / عميق / حرق / عضة / مسمار":["Dirty / deep / burn / bite / nail","Загрязнённая / глубокая / ожог / укус / гвоздь"],
+"أقل من 5 سنين":["Under 5 years","Менее 5 лет"],"أكتر من 10 سنين / وهو صغير بس":["Over 10 years / only in childhood","Более 10 лет / только в детстве"],"مش فاكر":["Does not remember","Не помнит"],
+"العامل ما خدش تطعيماته وهو صغير / مش معروف إنه اتطعم / عنده ضعف مناعة شديد":["Not vaccinated as a child / not known / severe immune deficiency","Не привит в детстве / неизвестно / тяжёлый иммунодефицит"],
+"💉 إدّيت الجرعة دلوقتي":["💉 Dose given now","💉 Доза введена сейчас"],"هياخدها بره":["Will take it outside","Введут в другом месте"],"العامل رفض":["Worker refused","Работник отказался"],
+"⚠ جرح ملوث وعامل مش متطعم وهو صغير: فكّر في مصل TIG مع الجرعة.":["⚠ Dirty wound and no childhood vaccination: consider TIG with the dose.","⚠ Загрязнённая рана и нет детских прививок: рассмотрите TIG вместе с дозой."],
+"مش فاكر آخر جرعة":["Last dose not remembered","Последнюю дозу не помнит"],"تطعيم الطفولة ناقص أو مجهول أو ضعف مناعة":["Childhood vaccination incomplete or unknown, or weak immunity","Детские прививки неполные или неизвестны, либо слабый иммунитет"],
+"متسجل في السيستم: آخر جرعة":["In the system: last dose","В системе: последняя доза"],"اتسجل في الملف":["Saved in the file","Сохранено в карте"],"افتكر تضيف الحقنة في الأدوية المصروفة عشان تتخصم من المخزون":["Remember to add the shot to the dispensed medicines so stock is reduced","Не забудьте добавить укол в выданные препараты, чтобы списать со склада"],
+"اتكتب في الملاحظات: هياخد الجرعة بره":["Written in the notes: dose to be given outside","Записано в заметках: дозу введут в другом месте"],"اتكتب في الملاحظات: العامل رفض الجرعة":["Written in the notes: worker refused the dose","Записано в заметках: работник отказался от дозы"],
+"جرعة تيتانوس اتسجلت مع الحالة دي":["Tetanus dose recorded with this case","Доза от столбняка записана с этим случаем"]});
+  ['مش فاكر آخر جرعة|Last dose not remembered|Последнюю дозу не помнит','تطعيم الطفولة ناقص أو مجهول أو ضعف مناعة|Childhood vaccination incomplete or unknown, or weak immunity|Детские прививки неполные или неизвестны, либо слабый иммунитет','آخر جرعة من أكتر من 10 سنين|Last dose over 10 years ago|Последняя доза более 10 лет назад','آخر جرعة من 5 لـ 10 سنين|Last dose 5 to 10 years ago|Последняя доза 5–10 лет назад','آخر جرعة من أقل من 5 سنين|Last dose under 5 years ago|Последняя доза менее 5 лет назад'].forEach(function(w){ w=w.split('|');
+    [['الجرح ملوث: محتاج جرعة لو عدّى 5 سنين أو مش معروف','Dirty wound: a dose if over 5 years or not known','Загрязнённая рана: доза, если прошло 5 лет или неизвестно'],['الجرح نضيف: محتاج جرعة لو عدّى 10 سنين أو مش معروف','Clean wound: a dose if over 10 years or not known','Чистая рана: доза, если прошло 10 лет или неизвестно']].forEach(function(r){ var k=w[0]+' · '+r[0]; I18N.en[k]=w[1]+' · '+r[1]; I18N.ru[k]=w[2]+' · '+r[2]; }); });
 })();
 </script>
 </body>
