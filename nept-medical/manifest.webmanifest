@@ -3,7 +3,7 @@
   "short_name": "NEPT Medical",
   "description": "Контроль сроков медосмотров сотрудников",
   "lang": "ru",
-  "id": "./",
+  "id": "/nept-medical/",
   "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
