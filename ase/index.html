@@ -23022,8 +23022,6 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
    TIG is suggested only when the doctor marks that the worker was NOT vaccinated as a child (or it is unknown) and the wound is dirty. */
 (function(){
   var SRC={clinic:'اتدّت في العيادة',card:'كارت التطعيم',said:'العامل قال'};
-  var WOUND=/wound|lacer|\bcuts?\b|burn|scald|\bbit(e|ten)\b|punct|\bstab(bed|\b)|abras|graze|scratch|rusty nail|(by|on) a nail|splinter|crush|amput|avuls|degloving|open fracture|frostbite|foreign body|sutur|stitch|dressing|جرح|اتعور|حرق|عض[ةه]?|خدش|مسمار|غرز|خياط|شظي|سلك|تهتك|كسر مفتوح|قطع في|غيار/i;
-  var WICD=/^(T14\.1|T1[45]\.|S[0-9][1]\.|T2[0-9]|T3[0-2]|W5[45]|T63)/i;
   var B={lt5:'أقل من 5 سنين',m510:'من 5 لـ 10 سنين',gt10:'أكتر من 10 سنين / وهو صغير بس',unk:'مش فاكر'};
   function L(p){ try{ var a=p&&p.vax?(typeof p.vax==='string'?JSON.parse(p.vax):p.vax):[]; return Array.isArray(a)?a.filter(function(x){ return x&&x.v==='tt'; }):[]; }catch(e){ return []; } }
   function all(p){ try{ var a=p&&p.vax?(typeof p.vax==='string'?JSON.parse(p.vax):p.vax):[]; return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -23083,15 +23081,32 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     try{ var id=S.ui.patient&&S.ui.patient.id, p=D.pById[id], i=h.indexOf('<div class="grid g5"'); if(p&&i>=0) h=h.slice(0,i)+card(p)+h.slice(i); }catch(e){}
     return h; };
   /* ---- 2) question in the case form when a wound is entered ---- */
-  var FS={};
-  function isWound(){ var v=S.form&&S.form.visit; if(!v) return false; var sys=String(v.system||''), dx=String(v.diagnosis||'')+' '+String(v.complaint||'');
-    return /^(Trauma|Surgical|Burns?)$/i.test(sys)||WOUND.test(dx)||WICD.test(String(v.icd||'').trim()); }
+  var FS=new WeakMap();
+  /* n87: the question belongs to an open wound only. 'w' = wound -> the question; 'a' = an injury whose text does not say -> one quiet line; '' = nothing */
+  var AB='[^\\u0621-\\u064a]', WAR=new RegExp('(?:^|'+AB+')(?:و|ب|ال|بال|وال)?(?:جرح|جروح|جرحي|مجروح|متعور|اتعور|حرق|حروق|محروق|عضة|عضه|خدش|خدوش|سحجات|مسمار|شظية|شظيه|تهتك|بتر|كسر مفتوح|قطع في)(?![\\u0621-\\u064a])');
+  var WEN=/\bwounds?\b|lacerat|\bcuts?\b|\bcot wound|abras|graze|\bscratch|punctur|\bstab(bed)?\b|prick|\bnail (injury|went|in)\b|(by|on) a nail|rusty nail|splinter|spike|impaled|amputat|avuls|degloving|crush|open (fracture|injury)|gun ?shot|\bburn(s|ed|t)?\b|scald|frostbite|(dog|cat|animal|human|rat|snake|monkey|camel|horse|donkey)('s)? ?bites?|bit(ten)? by an? ?(dog|cat|rat|snake|animal)/i;
+  var WNO=/heart\s*-?\s*burn|sun\s*-?\s*burn\w*|burning|(1\s*st|first)\s*-?\s*d\w*g\w*\s*-?\s*burns?|burns?,?\s*(1\s*st|first)\s*-?\s*d\w*g\w*|(insect|mosquito|bee|wasp)\s*(bite|sting)s?|حرقان\s*\S*|حرقة\s*\S*|حروق? (شمس|الشمس)/ig;
+  var WICD=/^(S\d1(\.|$)|T0?1(\.|$)|T2\d|T3[0-2]|W5[45])/i;
+  function woundKind(v){ if(!v) return ''; var dx0=String(v.diagnosis||'').trim(), co0=String(v.complaint||''), icd=String(v.icd||'').trim(), sys=String(v.system||'');
+    if(!dx0) return ''; var dx=dx0.replace(WNO,' '), co=co0.replace(WNO,' '), hit=function(s){ return WEN.test(s)||WAR.test(s); };
+    if(/dressing|غيار|sutur|stitch|wound care|غرز/i.test(dx0)||/^Z48/i.test(icd)){ var t0=addDays(v.date||today(),-30);
+      return (D.active||[]).some(function(x){ return x.patientId===v.patientId&&x.id!==v.id&&x.date>=t0&&(/dressing|غيار/i.test(x.diagnosis||'')||/^[ST]\d/i.test(x.icd||'')||hit(String(x.diagnosis||'')));})?'':'a'; }
+    if((/^T15/i.test(icd)||/foreign body.*(eye|cornea|conj)|(eye|cornea).*foreign body/i.test(dx0))&&!/penetrat|perforat/i.test(dx0+co0)) return /finger|thumb|hand|foot|\btoe|leg|صباع|ايد|إيد|رجل/i.test(co)?'a':'';
+    var burn=/^burns?$/i.test(dx0); if(burn) return (co!==co0&&!hit(co))?'':'w';
+    var gen=/^(wound \/ injury|bite \/ sting)$/i.test(dx0), trauma=gen||/^(Trauma|Burns?)$/i.test(sys)||/^(S\d|T([01]\d|2\d|3[0-5]))/i.test(icd);
+    if(!gen&&(hit(dx)||(WICD.test(icd)))) return 'w';
+    if(!trauma) return hit(co)?'a':''; if(hit(co)) return 'w';
+    if(co!==co0||/swell|swoll|edema|oedema|bruis|contus|sprain|twist|strain|abscess|كدم|تورم|ورم|التواء|رضة/i.test(co)) return '';
+    return (gen||/road traffic|\btrauma\b|injury/i.test(dx0))?'a':''; }
+  window.vaxWound=woundKind;
+  function isWound(){ return woundKind(S.form&&S.form.visit); }
   function alertBox(){ var el=$('#vxAlert'); if(!el) return; var v=S.form&&S.form.visit, p=v&&D.pById[v.patientId];
-    if(!p||!isWound()){ el.innerHTML=''; return; }
-    var key=v.patientId+'|'+(v.id||'new'), st=FS[key]=FS[key]||{dirty:null,bk:null,np:false};
+    var wk=p?isWound():''; if(!wk){ el.innerHTML=''; return; }
+    var key=v.patientId+'|'+(v.id||'new'), st=FS.get(S.form); if(!st||st.key!==key){ st={key:key,dirty:null,bk:null,np:false}; FS.set(S.form,st); }
     var x=last(p), y=x?yrs(now0(),Dt(x.date)):null; if(!st.bk&&x) st.bk=bucketOf(y);
     var given=all(p).filter(function(r){ return r.v==='tt'&&r.visit===key&&(v.id||Date.now()-Date.parse(String(r.at||'').replace(' ','T')+'Z')<432e5); })[0];
     if(given){ el.innerHTML='<div class="vx-al ok"><div class="vx-alh">✅ جرعة تيتانوس اتسجلت مع الحالة دي ('+esc(show(given))+')</div></div>'; return; }
+    if(st.off||(wk==='a'&&!st.on)){ el.innerHTML='<div class="small muted">🩹 <span>لو فيه جرح مفتوح:</span> <button type="button" class="btn sm ghost" id="vxOn">اسأل عن التيتانوس</button></div>'; $('#vxOn').onclick=function(){ st.on=true; st.off=false; alertBox(); }; return; }
     var a=(st.bk&&st.dirty!==null)?advise(st.bk,st.dirty,st.np):null, need=a&&(a.need||a.tig);
     var seg=function(attr,map,cur){ return '<div class="vx-seg">'+Object.keys(map).map(function(k){ return '<button type="button" class="'+(cur===k?'on':'')+'" '+attr+'="'+k+'">'+esc(map[k])+'</button>'; }).join('')+'</div>'; };
     var h='<div class="vx-al '+(a&&!need?'ok':'')+'"><div class="vx-alh">'+(a?(need?'⚠ تيتانوس — ياخد جرعة Td':'✓ تيتانوس — مش محتاج'):'🩹 تيتانوس — جاوب السؤالين')+'</div>'+
@@ -23103,8 +23118,8 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
       (a&&a.tig?'<div class="vx-tig">⚠ جرح ملوث وعامل مش متطعم وهو صغير: فكّر في مصل TIG مع الجرعة.</div>':'')+
       (need?'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-vxgive="1">💉 إدّيت الجرعة دلوقتي</button><button type="button" class="btn sm" data-vxno="out">هياخدها بره</button><button type="button" class="btn sm" data-vxno="ref">العامل رفض</button></div>':'')+
       (a&&!need&&!x&&(st.bk==='lt5'||st.bk==='m510')?'<div style="margin-top:8px"><button type="button" class="btn sm" data-vxsaid="1">📝 سجّل كلامه في الملف (حوالي '+(st.bk==='lt5'?yearAgo(3):yearAgo(7))+')</button></div>':'')+
-      (st.note?'<div class="small muted" style="margin-top:6px">'+esc(st.note)+'</div>':'')+'<div class="small muted" style="margin-top:6px">اقتراح حسب القاعدة — القرار للدكتور.</div></div>';
-    el.innerHTML=h;
+      (st.note?'<div class="small muted" style="margin-top:6px">'+esc(st.note)+'</div>':'')+'<div class="small muted" style="margin-top:6px">اقتراح حسب القاعدة — القرار للدكتور.</div><div style="margin-top:6px"><button type="button" class="btn sm ghost" id="vxOff">مفيش جرح مفتوح</button></div></div>';
+    el.innerHTML=h; $('#vxOff').onclick=function(){ st.off=true; st.on=false; alertBox(); };
     $$('#vxAlert [data-vxb]').forEach(function(b){ b.onclick=function(){ st.bk=b.getAttribute('data-vxb'); alertBox(); }; });
     $$('#vxAlert [data-vxw]').forEach(function(b){ b.onclick=function(){ st.dirty=b.getAttribute('data-vxw')==='d'; alertBox(); }; });
     var np=$('#vxNp'); if(np) np.onchange=function(){ st.np=np.checked; alertBox(); };
@@ -23286,6 +23301,11 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   try{ if(PERM_PAGES.driver) delete PERM_PAGES.driver.vax; }catch(e){}
   function whyOk(w){ return String(w||'').trim().length>=12; }
   function leaveMin(j,v){ if(v.workStatus!=='Sick Leave'||!(n(v.sickDays)>=1)) return 0; var e=v.expectedReturn||addDays(v.date,n(v.sickDays)); return diffDays(j.date||v.date,e)-1; }
+  /* a fresh injury only: S/T injury codes; not heartburn filed as Burn, sunburn, swelling, dressing or an old wound */
+  function injLike(v){ var t=String(v.diagnosis||'')+' '+String(v.complaint||'');
+    if(!/^(S\d|T([01]\d|2\d|3[0-5]))/i.test(String(v.icd||''))) return false;
+    if(/heart\s*-?\s*burn|sun\s*-?\s*burn|abscess|dressing|غيار|\bold\b|insect|قديم/i.test(t)) return false;
+    return !(/swell|swoll|edema/i.test(t)&&!/fall|fell|full down|trauma|truma|trouma|injur|hit|wound|\bcut|وقع|خبط|جرح/i.test(String(v.complaint||''))); }
   function after(v,isNew){
     if(!v||v.status==='Cancelled'||/^MP/.test(String(v.id))) return;
     /* a dose given while the case was being written gets the case number */
@@ -23294,7 +23314,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
     if(typeof injOn!=='function'||!injOn()) return;
     var linked=injList().filter(function(j){ return j.visitId===v.id; });
     if(!linked.length){
-      if(isNew&&/^[ST]\d/i.test(String(v.icd||''))) setTimeout(function(){ if(MODAL||S.lastSaved&&S.lastSaved.id!==v.id) return;
+      if(isNew&&injLike(v)) setTimeout(function(){ if(MODAL||S.lastSaved&&S.lastSaved.id!==v.id) return;
         confirmBox(ML('دي إصابة شغل؟','Is this a work injury?','Это производственная травма?'),ML('تشخيص الحالة '+v.id+' إصابة، ومش مربوطة بسجل إصابات العمل. لو حصلت في الشغل، سجّلها دلوقتي.','Case '+v.id+' is an injury and is not in the work-injury log. If it happened at work, record it now.','Случай '+v.id+' — травма, но её нет в журнале производственных травм. Если она произошла на работе, запишите её сейчас.'),ML('أيوه، سجّلها','Yes, record it','Да, записать')).then(function(ok){
           if(ok){ IJ_PRE={visitId:v.id,patientId:v.patientId,date:v.date,time:v.timeIn||''}; injForm(null); } }); },900);
       return; }
@@ -23305,6 +23325,7 @@ document.addEventListener('change',function(e){ var x=e.target; if(x&&x.matches&
   var av0=applyVisitResult; applyVisitResult=function(r){ var isNew=!!(r&&r.visit)&&!(S.data.visits||[]).some(function(x){ return x.id===r.visit.id; }), out=av0.apply(this,arguments); try{ after(r&&r.visit,isNew); }catch(e){ console.error(e); } return out; };
   (function(x){ for(var k in x){ if(I18N.en[k]===undefined) I18N.en[k]=x[k][0]; if(I18N.ru[k]===undefined) I18N.ru[k]=x[k][1]; } })({
 "مفيش بيانات":["No data","Нет данных"],
+"لو فيه جرح مفتوح:":["If there is an open wound:","Если есть открытая рана:"],"اسأل عن التيتانوس":["Ask about tetanus","Спросить о столбняке"],"مفيش جرح مفتوح":["No open wound","Открытой раны нет"],
 "التيتانوس":["Tetanus","Столбняк"],"💉 تيتانوس":["💉 Tetanus","💉 Столбняк"],"💉 متابعة التيتانوس":["💉 Tetanus follow-up","💉 Контроль прививок от столбняка"],
 "محمي (آخر جرعة أقل من 5 سنين)":["Protected (last dose under 5 years ago)","Защищён (последняя доза менее 5 лет назад)"],"من 5 لـ 10 سنين":["5 to 10 years","5–10 лет"],"الجرح الملوث بس محتاج جرعة":["Only a dirty wound needs a dose","Доза нужна только при загрязнённой ране"],
 "محتاج منشطة":["Booster due","Нужна ревакцинация"],"أكتر من 10 سنين":["Over 10 years","Более 10 лет"],"مش متسجل":["Not recorded","Не записано"],"أي جرح: ياخد جرعة":["Any wound: give a dose","Любая рана: ввести дозу"],
