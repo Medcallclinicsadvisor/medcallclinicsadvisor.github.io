@@ -1,5 +1,5 @@
 // MEDCALL — keeps the whole app on the device so it opens instantly; updates arrive in the background.
-var CACHE='medcall-hq-app-n95';
+var CACHE='medcall-hq-app-n96';
 var SHELL=['./','manifest.webmanifest','../logo.png','../icon-192.png','../icon-512.png','../favicon.png'];
 // n95: one download per version. The new version is downloaded once and waits; the page asks for it when nobody is looking (message «go»),
 // and an app that is closed and opened again gets the newest complete copy at once. Nothing is written again when nothing changed.
