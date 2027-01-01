@@ -1,5 +1,5 @@
 // MEDCALL — keeps the whole app on the device so it opens instantly; updates arrive in the background.
-var CACHE='medcall-ase-app-n100';
+var CACHE='medcall-ase-app-n101';
 var SHELL=['./','manifest.webmanifest','../logo.png','../icon-192.png','../icon-512.png','../favicon.png'];
 // n95: one download per version. The new version is downloaded once and waits; the page asks for it when nobody is looking (message «go»),
 // and an app that is closed and opened again gets the newest complete copy at once. Nothing is written again when nothing changed.
@@ -22,6 +22,8 @@ function heal(m){ var t=tag(m); if(!t||Date.now()-HT<600000) return Promise.reso
       return fetch(new Request('./',{cache:'no-cache'})).then(function(x){ if(x.ok) return caches.open(CACHE).then(function(c){ return c.put('./',x); }); }); }); }); }
 self.addEventListener('fetch',function(e){
   var u=new URL(e.request.url); if(e.request.method!=='GET'||u.origin!==location.origin) return;
+  // photos and solid shapes of the learning page: after the first time they come from the device (the name of a file changes when the file changes)
+  if(/^\/learn\/[^\/]+$/.test(u.pathname)){ e.respondWith(caches.open('mc-learn').then(function(c){ return c.match(u.pathname).then(function(m){ return m||fetch(e.request).then(function(r){ if(r&&r.status===200) c.put(u.pathname,r.clone()).catch(function(){}); return r; }); }); })); return; }
   var rest=e.request.url.slice(self.registration.scope.length).split(/[?#]/)[0]; if(e.request.url.indexOf(self.registration.scope)!==0||rest.indexOf('/')>=0) return;
   if(e.request.mode==='navigate'){
     e.respondWith(best().catch(function(){ return null; }).then(function(m){ if(m){ try{ e.waitUntil(heal(m).catch(function(){})); }catch(x){} return m; }
